@@ -67,6 +67,7 @@ func (s *Sablier) seedSession(ctx context.Context, name string) {
 		s.l.WarnContext(ctx, "failed to seed session for instance", slog.String("instance", name), slog.Any("error", err))
 		return
 	}
+	s.recordSessionWrite(name)
 	s.l.InfoContext(ctx, "seeded session for externally started instance",
 		slog.String("instance", name),
 		slog.Duration("duration", s.DefaultSessionDuration),

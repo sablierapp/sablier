@@ -24,6 +24,12 @@ type pendingStart struct {
 	// start then records no failure and stops the instance again once it
 	// lands, whether it succeeded or not.
 	stopRequested bool
+	// sessionWritten is set once the request that dispatched this start wrote
+	// its session (see beginExpiryStop).
+	sessionWritten bool
+	// afterStop, when set, is a stop Sablier made of the instance that this
+	// start waits for, so it lands after it (see supersedeOwnStopLocked).
+	afterStop <-chan struct{}
 }
 
 // Delay before a request may start an instance again after its start failed,
@@ -66,6 +72,10 @@ func (s *Sablier) clearFailedStart(name string) {
 func (s *Sablier) markStoppedOnPurpose(name string) {
 	s.pendingMu.Lock()
 	defer s.pendingMu.Unlock()
+	s.markStoppedOnPurposeLocked(name)
+}
+
+func (s *Sablier) markStoppedOnPurposeLocked(name string) {
 	delete(s.failedStarts, name)
 	if ps, ok := s.pendingStarts[name]; ok && !startDone(ps) {
 		ps.stopRequested = true
@@ -93,6 +103,7 @@ func (s *Sablier) registerPendingStartLocked(ctx context.Context, name string, i
 	// Capture the OTel span context so the goroutine can be parented to the
 	// triggering request's trace.
 	ps = &pendingStart{done: make(chan struct{}), info: info, spanCtx: trace.SpanContextFromContext(ctx)}
+	ps.afterStop = s.supersedeOwnStopLocked(name)
 	s.pendingStarts[name] = ps
 	return ps, false
 }
@@ -336,6 +347,12 @@ func (s *Sablier) dispatchStart(ctx context.Context, name string, ps *pendingSta
 				s.forgetUndoneSession(context.WithoutCancel(startCtx), name)
 			}
 		}()
+		if ps.afterStop != nil {
+			select {
+			case <-ps.afterStop:
+			case <-startCtx.Done():
+			}
+		}
 		startedAt := time.Now()
 		startCtx, startSpan := s.tracer.Start(startCtx, "sablier.instance.start",
 			trace.WithAttributes(attribute.String("instance", name)))
@@ -395,6 +412,8 @@ func (s *Sablier) undoIfStoppedMeanwhile(ctx context.Context, name string, stopR
 	}
 	s.l.InfoContext(ctx, "stopping instance again after its start",
 		slog.String("instance", name), slog.String("reason", reason))
+	finish := s.beginOwnStop(name)
+	defer finish()
 	if err := s.provider.InstanceStop(ctx, name); err != nil {
 		s.l.ErrorContext(ctx, "cannot stop instance after its start",
 			slog.String("instance", name), slog.Any("error", err))
@@ -542,6 +561,7 @@ func (s *Sablier) instanceRequest(ctx context.Context, name string, duration tim
 		s.l.ErrorContext(ctx, "could not put instance to store, will not expire", slog.Any("error", err), slog.String("instance", state.Name))
 		return InstanceInfo{}, fmt.Errorf("could not put instance to store: %w", err)
 	}
+	s.recordSessionWrite(name)
 
 	// A brand-new session may have made this instance's group(s) active; force any
 	// instance that declared an anti-affinity against them to back off.

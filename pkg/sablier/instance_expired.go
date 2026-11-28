@@ -13,14 +13,21 @@ import (
 // recorder may be metrics.Noop{} when metrics are disabled — call sites
 // must always pass a non-nil recorder.
 func OnInstanceExpired(ctx context.Context, provider Provider, recorder metrics.Recorder, logger *slog.Logger) func(string) {
-	return onInstanceExpired(ctx, provider, recorder, logger, false)
+	stop := onInstanceExpired(ctx, provider, recorder, logger, false)
+	return func(key string) { stop(key, nil) }
 }
 
 func (s *Sablier) OnInstanceExpired(ctx context.Context) func(string) {
 	base := onInstanceExpired(ctx, s.provider, s.metrics, s.l, s.verifyEnabledOnExpiration)
 	return func(key string) {
-		s.markStoppedOnPurpose(key)
-		base(key)
+		// Stops the instance unless a request already came after the
+		// expiration (see own_stop.go); marks a start in progress as stopped on
+		// purpose.
+		if finish, stop := s.beginExpiryStop(ctx, key); stop {
+			base(key, finish)
+		} else {
+			s.l.InfoContext(ctx, "instance expired, not stopping: a newer request wants it", slog.String("instance", key))
+		}
 		// The expired session may have been the last one keeping a group active;
 		// restore any instance we forced idle because of an anti-affinity to it.
 		// The store key is already gone by the time this callback runs, so the
@@ -29,9 +36,14 @@ func (s *Sablier) OnInstanceExpired(ctx context.Context) func(string) {
 	}
 }
 
-func onInstanceExpired(ctx context.Context, provider Provider, recorder metrics.Recorder, logger *slog.Logger, verifyEnabled bool) func(string) {
-	return func(_key string) {
+// onInstanceExpired returns the stop of an expired instance. done, when set, is
+// called once the stop returned (or was skipped).
+func onInstanceExpired(ctx context.Context, provider Provider, recorder metrics.Recorder, logger *slog.Logger, verifyEnabled bool) func(key string, done func()) {
+	return func(_key string, done func()) {
 		go func(key string) {
+			if done != nil {
+				defer done()
+			}
 			logger.InfoContext(ctx, "instance expired", slog.String("instance", key))
 			if verifyEnabled {
 				info, err := provider.InstanceInspect(ctx, key)
