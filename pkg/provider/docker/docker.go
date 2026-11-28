@@ -44,6 +44,10 @@ type Provider struct {
 	// cgroupDriver caches the daemon's cgroup driver ("systemd" or "cgroupfs").
 	cgroupMu     sync.Mutex
 	cgroupDriver string
+
+	// noHealthcheckWarned holds the IDs of the containers already warned
+	// about running without a healthcheck, so each is warned once.
+	noHealthcheckWarned sync.Map
 }
 
 func New(ctx context.Context, cli *client.Client, logger *slog.Logger, strategy string) (*Provider, error) {

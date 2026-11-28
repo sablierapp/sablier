@@ -72,7 +72,11 @@ func (p *Provider) InstanceInspect(ctx context.Context, name string) (sablier.In
 				}
 			}
 		} else {
-			p.l.WarnContext(ctx, "container running without healthcheck, you should define a healthcheck on your container so that Sablier properly detects when the container is ready to handle requests.", slog.String("container", name))
+			// Keyed by ID: a recreated container is a new container and is
+			// warned about again.
+			if _, warned := p.noHealthcheckWarned.LoadOrStore(spec.Container.ID, struct{}{}); !warned {
+				p.l.WarnContext(ctx, "container running without healthcheck, you should define a healthcheck on your container so that Sablier properly detects when the container is ready to handle requests.", slog.String("container", name))
+			}
 			info = sablier.InstanceInfo{
 				Name:            name,
 				CurrentReplicas: 1,
