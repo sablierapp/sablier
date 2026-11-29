@@ -38,15 +38,32 @@ type ownStop struct {
 }
 
 // beginOwnStopLocked records that Sablier is stopping name. The returned func
-// must be called once the provider's InstanceStop returned. Must be called
-// with pendingMu held.
-func (s *Sablier) beginOwnStopLocked(name string) func() {
+// must be called once the provider's InstanceStop returned, with whether the
+// stop was made: a stop that was skipped or failed is forgotten, it causes no
+// stop event. Records past ownStopEventWindow are dropped on the way. Must be
+// called with pendingMu held.
+func (s *Sablier) beginOwnStopLocked(name string) func(stopped bool) {
+	for n, old := range s.ownStops {
+		if time.Since(old.at) > ownStopEventWindow {
+			delete(s.ownStops, n)
+		}
+	}
 	stop := &ownStop{done: make(chan struct{}), at: time.Now()}
 	s.ownStops[name] = stop
-	return sync.OnceFunc(func() { close(stop.done) })
+	var once sync.Once
+	return func(stopped bool) {
+		once.Do(func() {
+			s.pendingMu.Lock()
+			if !stopped && s.ownStops[name] == stop {
+				delete(s.ownStops, name)
+			}
+			s.pendingMu.Unlock()
+			close(stop.done)
+		})
+	}
 }
 
-func (s *Sablier) beginOwnStop(name string) func() {
+func (s *Sablier) beginOwnStop(name string) func(stopped bool) {
 	s.pendingMu.Lock()
 	defer s.pendingMu.Unlock()
 	return s.beginOwnStopLocked(name)
@@ -83,13 +100,15 @@ func (s *Sablier) staleOwnStopEvent(name string) bool {
 	return stop.superseded && time.Since(stop.at) <= ownStopEventWindow
 }
 
-// recordSessionWrite records that a session of name was just written, and
-// that the start in progress for it (if any) now has its session.
+// recordSessionWrite records that a session of name was just written: for an
+// expiration of name deciding whether to stop it, and for the start in
+// progress for it (if any), which now has its session.
 func (s *Sablier) recordSessionWrite(name string) {
 	s.pendingMu.Lock()
 	defer s.pendingMu.Unlock()
-	s.writeSeq++
-	s.sessionWrites[name] = s.writeSeq
+	if _, ok := s.expiring[name]; ok {
+		s.expiring[name] = true
+	}
 	if ps, ok := s.pendingStarts[name]; ok && !startDone(ps) {
 		ps.sessionWritten = true
 	}
@@ -102,16 +121,16 @@ func (s *Sablier) recordSessionWrite(name string) {
 // expired session itself wrote its session long ago). Otherwise it marks a
 // start in progress as stopped on purpose and records the stop as Sablier's
 // own; the returned func must be called once the stop returned.
-func (s *Sablier) beginExpiryStop(ctx context.Context, name string) (func(), bool) {
+func (s *Sablier) beginExpiryStop(ctx context.Context, name string) (func(stopped bool), bool) {
 	s.pendingMu.Lock()
-	seq := s.writeSeq
+	s.expiring[name] = false
 	s.pendingMu.Unlock()
-	if _, err := s.sessions.Get(ctx, name); err == nil {
-		return nil, false
-	}
+	_, err := s.sessions.Get(ctx, name)
 	s.pendingMu.Lock()
 	defer s.pendingMu.Unlock()
-	if s.sessionWrites[name] > seq {
+	written := s.expiring[name]
+	delete(s.expiring, name)
+	if err == nil || written {
 		return nil, false
 	}
 	if ps, ok := s.pendingStarts[name]; ok && !startDone(ps) && !ps.sessionWritten {

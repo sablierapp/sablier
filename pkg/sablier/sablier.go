@@ -43,11 +43,10 @@ type Sablier struct {
 	// start) until the provider reports them, see own_stop.go. Guarded by
 	// pendingMu.
 	ownStops map[string]*ownStop
-	// sessionWrites holds, per instance, the writeSeq of its last session write,
-	// so an expiration can tell a session written after it began. Guarded by
+	// expiring holds the instances whose expiration is deciding whether to stop
+	// them, and whether a session was written since it began. Guarded by
 	// pendingMu.
-	sessionWrites map[string]uint64
-	writeSeq      uint64
+	expiring map[string]bool
 	// depStarts single-flights InstanceStart calls issued for depends_on
 	// dependencies, so concurrent requests that share a dependency (e.g. two
 	// group members that both depend on the same database) never start it twice.
@@ -101,7 +100,7 @@ func New(logger *slog.Logger, store Store, provider Provider) *Sablier {
 		pendingStarts:                 map[string]*pendingStart{},
 		failedStarts:                  map[string]*failedStart{},
 		ownStops:                      map[string]*ownStop{},
-		sessionWrites:                 map[string]uint64{},
+		expiring:                      map[string]bool{},
 		depStarts:                     map[string]*depStart{},
 		l:                             logger,
 		metrics:                       metrics.Noop{},

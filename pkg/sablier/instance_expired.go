@@ -37,12 +37,13 @@ func (s *Sablier) OnInstanceExpired(ctx context.Context) func(string) {
 }
 
 // onInstanceExpired returns the stop of an expired instance. done, when set, is
-// called once the stop returned (or was skipped).
-func onInstanceExpired(ctx context.Context, provider Provider, recorder metrics.Recorder, logger *slog.Logger, verifyEnabled bool) func(key string, done func()) {
-	return func(_key string, done func()) {
+// called once the stop returned or was skipped, with whether it was made.
+func onInstanceExpired(ctx context.Context, provider Provider, recorder metrics.Recorder, logger *slog.Logger, verifyEnabled bool) func(key string, done func(stopped bool)) {
+	return func(_key string, done func(stopped bool)) {
 		go func(key string) {
+			stopped := false
 			if done != nil {
-				defer done()
+				defer func() { done(stopped) }()
 			}
 			logger.InfoContext(ctx, "instance expired", slog.String("instance", key))
 			if verifyEnabled {
@@ -57,6 +58,7 @@ func onInstanceExpired(ctx context.Context, provider Provider, recorder metrics.
 				}
 			}
 			err := provider.InstanceStop(ctx, key)
+			stopped = err == nil
 			if err != nil {
 				logger.ErrorContext(ctx, "instance expired could not be stopped from provider", slog.String("instance", key), slog.Any("error", err))
 			}

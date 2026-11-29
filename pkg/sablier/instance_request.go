@@ -413,8 +413,9 @@ func (s *Sablier) undoIfStoppedMeanwhile(ctx context.Context, name string, stopR
 	s.l.InfoContext(ctx, "stopping instance again after its start",
 		slog.String("instance", name), slog.String("reason", reason))
 	finish := s.beginOwnStop(name)
-	defer finish()
-	if err := s.provider.InstanceStop(ctx, name); err != nil {
+	err := s.provider.InstanceStop(ctx, name)
+	finish(err == nil)
+	if err != nil {
 		s.l.ErrorContext(ctx, "cannot stop instance after its start",
 			slog.String("instance", name), slog.Any("error", err))
 	}
