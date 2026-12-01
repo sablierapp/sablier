@@ -10,6 +10,7 @@ import (
 	"github.com/neilotoole/slogt"
 	"github.com/sablierapp/sablier/pkg/metrics"
 	"github.com/sablierapp/sablier/pkg/sablier"
+	"github.com/sablierapp/sablier/pkg/store"
 	"go.uber.org/mock/gomock"
 	"gotest.tools/v3/assert"
 )
@@ -73,9 +74,11 @@ func TestOnInstanceExpired_ProviderStopErrorStillRecordsMetrics(t *testing.T) {
 
 func TestSablierOnInstanceExpired_VerifyEnabledOnExpirationStopsLabeledInstance(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		manager, _, provider, rec := setupSablierWithMetrics(t)
+		manager, sessions, provider, rec := setupSablierWithMetrics(t)
 		manager.WithVerifyEnabledOnExpiration(true)
 		ctx := t.Context()
+		// The store dropped the key before running the expiration callback.
+		sessions.EXPECT().Get(gomock.Any(), "nginx").Return(sablier.InstanceInfo{}, store.ErrKeyNotFound)
 
 		provider.EXPECT().InstanceInspect(ctx, "nginx").Return(sablier.InstanceInfo{
 			Name:    "nginx",
@@ -95,9 +98,11 @@ func TestSablierOnInstanceExpired_VerifyEnabledOnExpirationStopsLabeledInstance(
 
 func TestSablierOnInstanceExpired_VerifyEnabledOnExpirationSkipsUnlabeledInstance(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		manager, _, provider, rec := setupSablierWithMetrics(t)
+		manager, sessions, provider, rec := setupSablierWithMetrics(t)
 		manager.WithVerifyEnabledOnExpiration(true)
 		ctx := t.Context()
+		// The store dropped the key before running the expiration callback.
+		sessions.EXPECT().Get(gomock.Any(), "nginx").Return(sablier.InstanceInfo{}, store.ErrKeyNotFound)
 		inspected := make(chan struct{})
 
 		provider.EXPECT().InstanceInspect(ctx, "nginx").DoAndReturn(func(_ any, _ string) (sablier.InstanceInfo, error) {
