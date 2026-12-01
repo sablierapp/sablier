@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.1](https://github.com/sablierapp/sablier/compare/v1.22.0...v1.22.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **docker:** warn once per container running without a healthcheck ([#1338](https://github.com/sablierapp/sablier/issues/1338)) ([b96aa6a](https://github.com/sablierapp/sablier/commit/b96aa6a44cff53c6231e3a7ee621e1f4ead7b5fb))
+
 ## [1.22.0](https://github.com/sablierapp/sablier/compare/v1.21.1...v1.22.0) (2026-11-28)
 
 
