@@ -1,11 +1,14 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sablierapp/sablier/pkg/provider"
 	"github.com/sablierapp/sablier/pkg/sablier"
@@ -176,4 +179,33 @@ func TestInstanceEvents_NamesAndGroupAreExclusive(t *testing.T) {
 	code, _ := streamEvents(t, "?names=web&group=demo", nil)
 
 	assert.Equal(t, http.StatusBadRequest, code)
+}
+
+// A subscriber gets the response headers at once, not with the first event:
+// a client cannot read the stream, or know that it is subscribed, until then.
+func TestInstanceEvents_SendsHeadersBeforeTheFirstEvent(t *testing.T) {
+	app, router, strategy, mock := NewApiTest(t)
+	InstanceEvents(router, strategy)
+
+	// No event comes.
+	eventsC := make(chan sablier.InstanceEvent)
+	errC := make(chan error)
+	mock.EXPECT().
+		InstanceEvents(gomock.Any(), provider.InstanceEventsOptions{}).
+		Return(sablier.InstanceEventStream{Events: eventsC, Err: errC})
+
+	server := httptest.NewServer(app)
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events", nil)
+	assert.NilError(t, err)
+
+	resp, err := http.DefaultClient.Do(req)
+	assert.NilError(t, err, "the headers did not come before the first event")
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Assert(t, strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream"))
 }
