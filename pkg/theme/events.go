@@ -1,5 +1,7 @@
 package theme
 
+import "html/template"
+
 // sharedTemplates are the templates every theme can include, embedded and
 // custom ones: they are parsed into the same set as the themes.
 //
@@ -38,8 +40,12 @@ const sharedTemplates = `{{ define "sablier-events" }}{{ if .EventsURL }}<script
 })();
 </script>{{ end }}{{ end }}`
 
-// parseShared parses sharedTemplates into the set of the themes.
-func (t *Themes) parseShared() error {
-	_, err := t.themes.Parse(sharedTemplates)
-	return err
+// sharedBase holds sharedTemplates, parsed once: each set of themes starts
+// from a copy of it.
+var sharedBase = template.Must(template.New("root").Parse(sharedTemplates))
+
+// newThemeSet returns a new set of themes, with the shared templates.
+func newThemeSet() *template.Template {
+	// Clone only fails on a template that was executed: sharedBase never is.
+	return template.Must(sharedBase.Clone())
 }

@@ -22,14 +22,8 @@ type Themes struct {
 
 func New(logger *slog.Logger) (*Themes, error) {
 	themes := &Themes{
-		themes: template.New("root"),
+		themes: newThemeSet(),
 		l:      logger,
-	}
-
-	if err := themes.parseShared(); err != nil {
-		// Should never happen
-		logger.Error("could not parse the shared templates", slog.Any("reason", err))
-		return nil, err
 	}
 
 	err := themes.ParseTemplatesFS(embeddedThemesFS)
@@ -44,14 +38,8 @@ func New(logger *slog.Logger) (*Themes, error) {
 
 func NewWithCustomThemes(custom fs.FS, logger *slog.Logger) (*Themes, error) {
 	themes := &Themes{
-		themes: template.New("root"),
+		themes: newThemeSet(),
 		l:      logger,
-	}
-
-	if err := themes.parseShared(); err != nil {
-		// Should never happen
-		logger.Error("could not parse the shared templates", slog.Any("reason", err))
-		return nil, err
 	}
 
 	err := themes.ParseTemplatesFS(embeddedThemesFS)

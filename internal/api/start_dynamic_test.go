@@ -85,6 +85,7 @@ func TestStartDynamic(t *testing.T) {
 			"https://elsewhere.example/events",
 			"//elsewhere.example/events",
 			"javascript:alert(1)",
+			"%zz", // not a URL
 		} {
 			app, router, strategy, _ := NewApiTest(t)
 			StartDynamic(router, strategy)
