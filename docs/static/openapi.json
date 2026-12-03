@@ -766,6 +766,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Relative URL of the reverse proxy plugin's events stream of the session (e.g. .sablier/events). The waiting page then reloads as soon as the session is ready, instead of every refresh_frequency.",
+            "in": "query",
+            "name": "events_url",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {

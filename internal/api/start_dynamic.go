@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"errors"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ type DynamicRequest struct {
 	Theme            string        `form:"theme"`
 	SessionDuration  time.Duration `form:"session_duration"`
 	RefreshFrequency time.Duration `form:"refresh_frequency"`
+	EventsURL        string        `form:"events_url"`
 }
 
 // StartDynamic registers the dynamic strategy endpoint.
@@ -38,6 +40,7 @@ type DynamicRequest struct {
 // @Param        show_details       query  bool      false  "Show per-instance details on the waiting page."
 // @Param        display_name       query  string    false  "Display name shown on the waiting page."
 // @Param        theme              query  string    false  "Theme name for the waiting page."
+// @Param        events_url         query  string    false  "Relative URL of the reverse proxy plugin's events stream of the session (e.g. .sablier/events). The waiting page then reloads as soon as the session is ready, instead of every refresh_frequency."
 // @Success      200  {string}  string  "HTML waiting page"
 // @Header       200  {string}  X-Sablier-Session-Status  "ready or not-ready"
 // @Failure      400  {object}  rfc7807.Problem  "Validation error"
@@ -65,6 +68,11 @@ func StartDynamic(router *gin.RouterGroup, s *ServeStrategy) {
 
 		if len(request.Names) > 0 && request.Group != "" {
 			AbortWithProblemDetail(c, ProblemValidation(errors.New("'names' and 'group' query parameters are both set, only one must be set")))
+			return
+		}
+
+		if err := validateEventsURL(request.EventsURL); err != nil {
+			AbortWithProblemDetail(c, ProblemValidation(err))
 			return
 		}
 
@@ -116,6 +124,7 @@ func StartDynamic(router *gin.RouterGroup, s *ServeStrategy) {
 			SessionDuration:  request.SessionDuration,
 			RefreshFrequency: request.RefreshFrequency,
 			InstanceStates:   sessionStateToRenderOptionsInstanceState(sessionState),
+			EventsURL:        request.EventsURL,
 		}
 
 		// Render into a plain buffer: rendering must fully succeed before any
@@ -189,4 +198,21 @@ func instanceStateToRenderOptionsRequestState(instanceState sablier.InstanceInfo
 		Podman:          instanceState.Podman,
 		Nomad:           instanceState.Nomad,
 	}
+}
+
+// validateEventsURL accepts an empty events_url, or a relative reference
+// (".sablier/events", "/app/.sablier/events"): the waiting page asks for it on
+// its own origin. A URL with a scheme or a host would send browsers elsewhere.
+func validateEventsURL(eventsURL string) error {
+	if eventsURL == "" {
+		return nil
+	}
+	u, err := url.Parse(eventsURL)
+	if err != nil {
+		return errors.New("'events_url' must be a relative URL, such as .sablier/events")
+	}
+	if u.Scheme != "" || u.Host != "" {
+		return errors.New("'events_url' must be a relative URL, such as .sablier/events: no scheme or host")
+	}
+	return nil
 }
