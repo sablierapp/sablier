@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow"/>
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta http-equiv="refresh" content="{{ .RefreshFrequency }}" />
+    {{ if not .EventsURL }}<meta http-equiv="refresh" content="{{ .RefreshFrequency }}" />{{ end }}
     <title>Sablier</title>
     <style>
         html, body {
@@ -172,5 +172,6 @@
         document.getElementById('details').classList.remove('hidden');
     }, 200);
 </script>
+{{ template "sablier-events" . }}
 </body>
 </html>
