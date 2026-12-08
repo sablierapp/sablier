@@ -30,10 +30,11 @@ type InstanceConfig struct {
 	// ReadyOnStart marks the instance ready as soon as its start is
 	// dispatched, skipping the health check (sablier.ready-on-start).
 	ReadyOnStart bool `json:"readyOnStart,omitempty"`
-	// RunningHours is the validated daily keep-warm window
-	// (sablier.running-hours, "HH:MM-HH:MM"). It is kept in its validated
-	// string form because that is the serializable canonical representation;
-	// parse it with ParseRunningHours where the window is evaluated.
+	// RunningHours is the validated daily keep-warm window list
+	// (sablier.running-hours, comma-separated "HH:MM-HH:MM" windows). It is
+	// kept in its validated string form because that is the serializable
+	// canonical representation; parse it with ParseRunningHours where the
+	// window is evaluated.
 	RunningHours string `json:"runningHours,omitempty"`
 	// RunningDays restricts RunningHours to specific weekdays
 	// (sablier.running-days). Empty means every day.
