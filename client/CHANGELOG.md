@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/sablierapp/sablier/compare/client/v0.1.0...client/v0.2.0) (2026-12-10)
+
+
+### Features
+
+* **activity:** refresh sessions from container traffic with eBPF ([#1237](https://github.com/sablierapp/sablier/issues/1237)) ([ba3aa90](https://github.com/sablierapp/sablier/commit/ba3aa90a1d219a45284472456bcc38923e1fe0b0))
+
+
+### Chores
+
+* **client:** follow the oldest supported Go release instead of Go 1.22 ([#1346](https://github.com/sablierapp/sablier/issues/1346)) ([1d26e1c](https://github.com/sablierapp/sablier/commit/1d26e1c5c933846b63ef095a384af6dd2fd64c9f))
+
 ## 0.1.0 (2026-10-28)
 
 
