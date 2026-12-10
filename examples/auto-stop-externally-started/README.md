@@ -75,7 +75,7 @@ make logs
 You should see a log line similar to:
 
 ```
-level=INFO msg="externally started instance detected, stopping" instance=managed
+level=INFO msg="instance stopped" instance=managed source=started-event
 ```
 
 ### Tear down
