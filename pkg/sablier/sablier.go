@@ -39,6 +39,14 @@ type Sablier struct {
 	// their still-active session starts them again (see retryFailedStart).
 	// Guarded by pendingMu.
 	failedStarts map[string]*failedStart
+	// ownStops holds the stops Sablier made itself (an expiration, an undone
+	// start) until the provider reports them, see own_stop.go. Guarded by
+	// pendingMu.
+	ownStops map[string]*ownStop
+	// expiring holds the instances whose expiration is deciding whether to stop
+	// them, and whether a session was written since it began. Guarded by
+	// pendingMu.
+	expiring map[string]bool
 	// depStarts single-flights InstanceStart calls issued for depends_on
 	// dependencies, so concurrent requests that share a dependency (e.g. two
 	// group members that both depend on the same database) never start it twice.
@@ -91,6 +99,8 @@ func New(logger *slog.Logger, store Store, provider Provider) *Sablier {
 		suppressed:                    map[string]struct{}{},
 		pendingStarts:                 map[string]*pendingStart{},
 		failedStarts:                  map[string]*failedStart{},
+		ownStops:                      map[string]*ownStop{},
+		expiring:                      map[string]bool{},
 		depStarts:                     map[string]*depStart{},
 		l:                             logger,
 		metrics:                       metrics.Noop{},
@@ -192,6 +202,12 @@ func (s *Sablier) RemoveInstanceFromAllGroups(instance string) []string {
 }
 
 func (s *Sablier) RemoveInstance(ctx context.Context, name string) error {
+	if s.staleOwnStopEvent(name) {
+		// The stop of an expiration (or an undone start) that a newer request
+		// superseded: the instance and its session belong to that request now.
+		s.l.DebugContext(ctx, "ignoring the stop event of a superseded stop", slog.String("instance", name))
+		return nil
+	}
 	// The instance was stopped from outside Sablier: do not start it again
 	// because of an earlier failed start, and do not let a start in progress
 	// undo the stop.

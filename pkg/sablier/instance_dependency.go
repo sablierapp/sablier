@@ -224,9 +224,22 @@ func (s *Sablier) ensureDependencyStarted(ctx context.Context, name string) erro
 	}
 	ds := &depStart{done: make(chan struct{})}
 	s.depStarts[name] = ds
+	// Like a group member's start, wait for a stop Sablier is making of it
+	// (see supersedeOwnStopLocked).
+	afterStop := s.supersedeOwnStopLocked(name)
 	s.pendingMu.Unlock()
 
-	err := s.provider.InstanceStart(ctx, name)
+	var err error
+	if afterStop != nil {
+		select {
+		case <-afterStop:
+		case <-ctx.Done():
+			err = ctx.Err()
+		}
+	}
+	if err == nil {
+		err = s.provider.InstanceStart(ctx, name)
+	}
 	if err != nil {
 		err = fmt.Errorf("cannot start dependency %q: %w", name, err)
 	}
