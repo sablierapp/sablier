@@ -168,10 +168,11 @@ type SablierInstanceConfig struct {
 	// (sablier.running-days). Empty means every day.
 	RunningDays *string `json:"runningDays,omitempty"`
 
-	// RunningHours RunningHours is the validated daily keep-warm window
-	// (sablier.running-hours, "HH:MM-HH:MM"). It is kept in its validated
-	// string form because that is the serializable canonical representation;
-	// parse it with ParseRunningHours where the window is evaluated.
+	// RunningHours RunningHours is the validated daily keep-warm window list
+	// (sablier.running-hours, comma-separated "HH:MM-HH:MM" windows). It is
+	// kept in its validated string form because that is the serializable
+	// canonical representation; parse it with ParseRunningHours where the
+	// window is evaluated.
 	RunningHours *string `json:"runningHours,omitempty"`
 
 	// Scale Scale holds the idle/active resource profiles when any non-default
@@ -228,7 +229,7 @@ type SablierInstanceInfo struct {
 	RunningDays *string `json:"runningDays,omitempty"`
 
 	// RunningHours RunningHours is a daily keep-warm window in local time, parsed from
-	// the sablier.running-hours label (format: HH:MM-HH:MM).
+	// the sablier.running-hours label (comma-separated HH:MM-HH:MM windows).
 	RunningHours *string `json:"runningHours,omitempty"`
 
 	// ScaleConfig ScaleConfig configures resource-based scale mode for this instance.

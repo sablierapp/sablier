@@ -13,7 +13,7 @@ import (
 // listLabels hold a comma separated list. An ECS tag value cannot contain a
 // comma, so on ECS these values are space separated and converted here.
 // https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_Tag.html
-var listLabels = []string{sablier.LabelGroup, sablier.LabelRunningDays, sablier.LabelAntiAffinity}
+var listLabels = []string{sablier.LabelGroup, sablier.LabelRunningDays, sablier.LabelRunningHours, sablier.LabelAntiAffinity}
 
 // tagsToLabels converts the ECS tags of a service to the sablier label map.
 func tagsToLabels(tags []types.Tag) map[string]string {
