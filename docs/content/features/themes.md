@@ -123,6 +123,7 @@ Themes are served using [Go Templates](https://pkg.go.dev/text/template).
 | `.SessionDuration`                            | The humanized session duration from a [time.Duration](https://pkg.go.dev/time#Duration)                             | `{{ .SessionDuration }}`                                                                 |
 | `.RefreshFrequency`                           | The refresh frequency for the page. See [The `<meta http-equiv="refresh" />` tag](#the-meta-http-equivrefresh--tag) | `<meta http-equiv="refresh" content="{{ .RefreshFrequency }}" />`                        |
 | `.Version`                                    | Sablier version as a string                                                                                         | `{{ .Version }}`                                                                         |
+| `.EventsURL`                                  | Relative URL of the reverse proxy plugin's events stream, or empty. See [Reload as soon as the session is ready](#reload-as-soon-as-the-session-is-ready) | `{{ template "sablier-events" . }}`                                                     |
 | `$RenderOptionsInstanceState.Name`            | The name of the instance loading                                                                                    | `{{- range $i, $instance := .InstanceStates }}{{ $instance.Name }}{{ end -}}`            |
 | `$RenderOptionsInstanceState.CurrentReplicas` | The number of current replicas of the instance loading                                                              | `{{- range $i, $instance := .InstanceStates }}{{ $instance.CurrentReplicas }}{{ end -}}` |
 | `$RenderOptionsInstanceState.DesiredReplicas` | The number of desired replicas of the instance loading                                                              | `{{- range $i, $instance := .InstanceStates }}{{ $instance.DesiredReplicas }}{{ end -}}` |
@@ -144,6 +145,32 @@ The first step to creating your own theme is to include the `HTML <meta> http-eq
   ...
 </head>
 ```
+
+## Reload as soon as the session is ready
+
+A reverse proxy plugin can serve a stream of the session's state, and pass its URL to Sablier with the `events_url` parameter of the dynamic strategy (for instance `.sablier/events`, with the Traefik plugin's `events` option). The page then gets `.EventsURL`, and can reload as soon as the session is ready instead of every `.RefreshFrequency` seconds.
+
+The built-in themes do it with the shared `sablier-events` template, which a custom theme can include too:
+
+```html
+<head>
+  {{ if not .EventsURL }}<meta http-equiv="refresh" content="{{ .RefreshFrequency }}" />{{ end }}
+</head>
+<body>
+  ...
+  {{ template "sablier-events" . }}
+</body>
+```
+
+When `.EventsURL` is set, `sablier-events` opens the stream and reloads the page:
+
+- as soon as the session is ready;
+- when the state of the instances changes, so that the details rendered by Sablier stay current;
+- every `.RefreshFrequency` seconds when the stream cannot be opened, or the browser has no `EventSource`.
+
+It also dispatches each state as a `sablier:status` DOM event, with the state in `event.detail` (`{"ready": false, "instances": [...]}`), for a theme that updates itself instead of reloading. When `.EventsURL` is empty, `sablier-events` renders nothing.
+
+`events_url` must be a relative URL: Sablier refuses one with a scheme or a host.
 
 ## The `showDetails` option
 

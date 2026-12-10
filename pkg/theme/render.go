@@ -34,6 +34,7 @@ func (t *Themes) Render(name string, opts Options, writer io.Writer) error {
 		SessionDuration:  durations.Humanize(opts.SessionDuration),
 		RefreshFrequency: fmt.Sprintf("%d", seconds),
 		Version:          version.Version,
+		EventsURL:        opts.EventsURL,
 	}
 
 	tpl := t.themes.Lookup(fmt.Sprintf("%s.html", name))
