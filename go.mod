@@ -47,7 +47,7 @@ require (
 	golang.org/x/crypto/x509roots/fallback v0.0.0-20260916154351-b853e4b620cd
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.50.0
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.86.0
 	gopkg.in/ini.v1 v1.68.0
 	gotest.tools/v3 v3.5.2
 	k8s.io/api v0.37.3
