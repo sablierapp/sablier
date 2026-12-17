@@ -106,12 +106,20 @@ func (s *Sablier) handleGroupEvent(ctx context.Context, event InstanceEvent) {
 	// anti-affinity takes effect immediately.
 	s.handleAntiAffinityEvent(ctx, event)
 
+	s.groupSyncMu.Lock()
+	defer s.groupSyncMu.Unlock()
+	// Record when an event set the instance's groups, so a reconciliation
+	// listing older than it leaves them alone. An event that changes nothing
+	// sets nothing: its labels may not have been read.
+	set := func() { s.markGroups(info.Name) }
+
 	switch event.Type {
 	case provider.InstanceEventCreated:
 		if len(info.Groups) == 0 {
 			return // not group-managed
 		}
-		added, _ := s.SyncInstanceGroups(info.Name, info.Groups)
+		set()
+		added, _ := s.groups.Sync(info.Name, info.Groups)
 		for _, g := range added {
 			s.l.InfoContext(ctx, "instance added to group",
 				slog.String("instance", info.Name),
@@ -124,11 +132,15 @@ func (s *Sablier) handleGroupEvent(ctx context.Context, event InstanceEvent) {
 		currentGroups := s.GroupsForInstance(info.Name)
 		newGroups := info.Groups
 		if equalStringSliceSets(currentGroups, newGroups) {
+			if len(newGroups) > 0 {
+				set() // seen again; an update without groups may be unreadable labels
+			}
 			return // groups unchanged
 		}
+		set()
 		if len(newGroups) == 0 {
 			// Instance lost all group labels.
-			removed := s.RemoveInstanceFromAllGroups(info.Name)
+			removed := s.groups.Remove(info.Name)
 			for _, g := range removed {
 				s.l.InfoContext(ctx, "instance removed from group",
 					slog.String("instance", info.Name),
@@ -138,7 +150,7 @@ func (s *Sablier) handleGroupEvent(ctx context.Context, event InstanceEvent) {
 			}
 			return
 		}
-		added, removed := s.SyncInstanceGroups(info.Name, newGroups)
+		added, removed := s.groups.Sync(info.Name, newGroups)
 		for _, g := range added {
 			s.l.InfoContext(ctx, "instance added to group",
 				slog.String("instance", info.Name),
@@ -155,7 +167,8 @@ func (s *Sablier) handleGroupEvent(ctx context.Context, event InstanceEvent) {
 		}
 
 	case provider.InstanceEventRemoved:
-		removed := s.RemoveInstanceFromAllGroups(info.Name)
+		set()
+		removed := s.groups.Remove(info.Name)
 		for _, g := range removed {
 			s.l.InfoContext(ctx, "instance removed from group",
 				slog.String("instance", info.Name),
@@ -167,7 +180,15 @@ func (s *Sablier) handleGroupEvent(ctx context.Context, event InstanceEvent) {
 }
 
 // reconcileGroups performs a full group resync against the provider.
+//
+// Events keep being handled while the provider lists the instances, so the
+// listing may predate an event handled meanwhile: an instance removed during
+// it would be added back, or one created during it removed, until the next
+// reconciliation. Instances changed after the listing began are left as the
+// change made them.
 func (s *Sablier) reconcileGroups(ctx context.Context, reason string) {
+	listedSeq := s.nextGroupSeq()
+	listedAt := time.Now()
 	groups, err := s.provider.InstanceGroups(ctx)
 	if err != nil {
 		s.l.ErrorContext(ctx, "cannot retrieve groups from provider", slog.String("reason", reason), slog.Any("error", err))
@@ -185,9 +206,24 @@ func (s *Sablier) reconcileGroups(ctx context.Context, reason string) {
 		}
 	}
 
+	s.groupSyncMu.Lock()
+	defer s.groupSyncMu.Unlock()
+	changedSince := func(inst string) bool { return s.groupsChangedSince(inst, listedSeq) }
+	// Changes before the listing began are in it: forget them, keeping a
+	// minute of them for the requests still checking whether a member is gone.
+	for inst, m := range s.groupEvents {
+		if m.seq <= listedSeq && m.at.Before(listedAt.Add(-time.Minute)) {
+			delete(s.groupEvents, inst)
+		}
+	}
+
 	// Sync additions and changes.
 	for inst, newGroups := range newInstanceToGroups {
-		added, removed := s.SyncInstanceGroups(inst, newGroups)
+		if changedSince(inst) {
+			continue
+		}
+		added, removed := s.groups.Sync(inst, newGroups)
+		s.markGroupsAsOf(inst, listedSeq) // its groups as of the listing, changed or not
 		for _, g := range added {
 			s.l.InfoContext(ctx, "instance added to group",
 				slog.String("instance", inst),
@@ -206,8 +242,11 @@ func (s *Sablier) reconcileGroups(ctx context.Context, reason string) {
 
 	// Detect complete removals (instances no longer in any group).
 	for inst := range s.groups.InstanceSnapshot() {
-		if _, stillManaged := newInstanceToGroups[inst]; !stillManaged {
-			removed := s.RemoveInstanceFromAllGroups(inst)
+		if _, stillManaged := newInstanceToGroups[inst]; !stillManaged && !changedSince(inst) {
+			removed := s.groups.Remove(inst)
+			if len(removed) > 0 {
+				s.markGroupsAsOf(inst, listedSeq)
+			}
 			for _, g := range removed {
 				s.l.InfoContext(ctx, "instance removed from group",
 					slog.String("instance", inst),

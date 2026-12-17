@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -547,4 +548,68 @@ func startGroupWatch(t *testing.T, s *sablier.Sablier, ctx context.Context, canc
 // containsInstance reports whether group contains instance.
 func containsInstance(groups map[string][]string, group, instance string) bool {
 	return slices.Contains(groups[group], instance)
+}
+
+// A reconciliation lists the instances while events are still handled. An
+// instance removed, or created, during the listing must stay as the event left
+// it, not as the older listing has it.
+func TestGroupWatch_ReconciliationKeepsChangesMadeWhileListing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _, p := setupSablier(t)
+
+		ctx, cancel := context.WithCancel(t.Context())
+
+		eventsC := make(chan sablier.InstanceEvent)
+		p.EXPECT().InstanceEvents(gomock.Any(), provider.InstanceEventsOptions{
+			Types: []provider.InstanceEventType{provider.InstanceEventCreated, provider.InstanceEventUpdated, provider.InstanceEventRemoved},
+		}).Return(sablier.InstanceEventStream{Events: eventsC, Err: make(chan error, 1)})
+
+		var mu sync.Mutex
+		listed := []string{"old"}
+		calls := 0
+		release := make(chan struct{})
+		p.EXPECT().InstanceGroups(gomock.Any()).DoAndReturn(func(ctx context.Context) (map[string][]string, error) {
+			mu.Lock()
+			calls++
+			call, web := calls, slices.Clone(listed)
+			mu.Unlock()
+			if call == 2 {
+				<-release // the periodic listing, taken before the events below
+			}
+			return map[string][]string{"web": web}, nil
+		}).AnyTimes()
+		listings := func() int { mu.Lock(); defer mu.Unlock(); return calls }
+
+		startGroupWatch(t, s, ctx, cancel)
+		synctest.Wait()
+		assert.Assert(t, containsInstance(s.Groups(), "web", "old"))
+		mu.Lock()
+		listed = []string{"old", "app"} // the periodic listing has app
+		mu.Unlock()
+
+		time.Sleep(31 * time.Second)
+		synctest.Wait()
+		assert.Equal(t, listings(), 2, "periodic reconciliation should be listing")
+
+		eventsC <- sablier.InstanceEvent{Type: provider.InstanceEventRemoved, Info: sablier.InstanceInfo{Name: "old"}}
+		eventsC <- sablier.InstanceEvent{Type: provider.InstanceEventCreated, Info: sablier.InstanceInfo{Name: "new", Groups: []string{"web"}}}
+		// A created event whose labels could not be read changes nothing, so
+		// the listing still adds the instance.
+		eventsC <- sablier.InstanceEvent{Type: provider.InstanceEventCreated, Info: sablier.InstanceInfo{Name: "app"}}
+		synctest.Wait()
+		close(release)
+		synctest.Wait()
+
+		assert.Assert(t, !containsInstance(s.Groups(), "web", "old"), "old was removed while listing: %v", s.Groups())
+		assert.Assert(t, containsInstance(s.Groups(), "web", "new"), "new was created while listing: %v", s.Groups())
+		assert.Assert(t, containsInstance(s.Groups(), "web", "app"), "app is listed: %v", s.Groups())
+
+		// The next reconciliation lists after the events, and applies in full.
+		mu.Lock()
+		listed = []string{"app"}
+		mu.Unlock()
+		time.Sleep(30 * time.Second)
+		synctest.Wait()
+		assert.DeepEqual(t, s.Groups()["web"], []string{"app"})
+	})
 }
