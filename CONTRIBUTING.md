@@ -171,7 +171,7 @@ Themes are Go HTML templates that receive a [`TemplateData`](pkg/theme/types.go)
 https://sablierapp.dev/theme.schema.json
 ```
 
-The schema is generated from the `TemplateData` and `Instance` Go types using `cmd/schemagen` and committed at [`docs/theme.schema.json`](docs/theme.schema.json).
+The schema is generated from the `TemplateData` and `Instance` Go types using `cmd/schemagen` and committed at [`docs/static/theme.schema.json`](docs/static/theme.schema.json).
 
 #### Regenerating the schema
 
