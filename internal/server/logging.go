@@ -2,6 +2,8 @@ package server
 
 import (
 	"log/slog"
+	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	sloggin "github.com/samber/slog-gin"
@@ -27,6 +29,13 @@ func StructuredLogger(logger *slog.Logger) gin.HandlerFunc {
 		WithSpanID:  true,
 		WithTraceID: true,
 
-		Filters: []sloggin.Filter{},
+		Filters: []sloggin.Filter{ignoreFailingHealth},
 	})
+}
+
+// ignoreFailingHealth skips the 503 of the instances health endpoint. It is a
+// normal answer about an instance, not a server error, and it is polled.
+func ignoreFailingHealth(c *gin.Context) bool {
+	return c.Writer.Status() != http.StatusServiceUnavailable ||
+		!strings.HasSuffix(c.FullPath(), "/api/instances/health")
 }

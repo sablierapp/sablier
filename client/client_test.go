@@ -305,3 +305,21 @@ func TestMalformedBodies(t *testing.T) {
 		t.Errorf("Problem() on a malformed body = %+v, want nil", p)
 	}
 }
+
+func TestGetInstancesHealth(t *testing.T) {
+	c, got := sablier(t, http.StatusServiceUnavailable, "application/json", "", `{"status":"unhealthy"}`)
+
+	resp, err := c.GetInstancesHealth(context.Background(), client.GetInstancesHealthParams{Group: ptr("demo")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.path != "/api/instances/health" {
+		t.Errorf("path = %q, want /api/instances/health", got.path)
+	}
+	if want := (url.Values{"group": {"demo"}}); got.query.Encode() != want.Encode() {
+		t.Errorf("query = %s, want %s", got.query.Encode(), want.Encode())
+	}
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("status = %d, want 503", resp.StatusCode)
+	}
+}

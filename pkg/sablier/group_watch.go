@@ -100,6 +100,9 @@ func (s *Sablier) handleGroupEvent(ctx context.Context, event InstanceEvent) {
 	info := event.Info
 	reason := string(event.Type)
 
+	// A replaced instance did not crash: it was stopped to be recreated.
+	s.clearUnexpectedStop(info.Name)
+
 	// Keep the anti-affinity index in step with the instance's current labels,
 	// independently of group membership (an anti-affinity instance need not
 	// belong to a group). Re-enforce afterwards so a newly declared or removed

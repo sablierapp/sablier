@@ -39,6 +39,17 @@ type Sablier struct {
 	// their still-active session starts them again (see retryFailedStart).
 	// Guarded by pendingMu.
 	failedStarts map[string]*failedStart
+	// unexpectedStops holds instances that stopped while their session was
+	// active, with the time until which InstancesHealth reports it. Guarded by
+	// pendingMu.
+	unexpectedStops map[string]time.Time
+	// expectedStops holds instances Sablier is stopping, with the time until
+	// which a stop event is attributed to it: zero while the stop is in
+	// progress. Guarded by pendingMu.
+	expectedStops map[string]time.Time
+	// startingSince is when InstancesHealth first saw an instance starting, to
+	// detect one that never becomes ready. Guarded by pendingMu.
+	startingSince map[string]time.Time
 	// depStarts single-flights InstanceStart calls issued for depends_on
 	// dependencies, so concurrent requests that share a dependency (e.g. two
 	// group members that both depend on the same database) never start it twice.
@@ -91,6 +102,9 @@ func New(logger *slog.Logger, store Store, provider Provider) *Sablier {
 		suppressed:                    map[string]struct{}{},
 		pendingStarts:                 map[string]*pendingStart{},
 		failedStarts:                  map[string]*failedStart{},
+		unexpectedStops:               map[string]time.Time{},
+		expectedStops:                 map[string]time.Time{},
+		startingSince:                 map[string]time.Time{},
 		depStarts:                     map[string]*depStart{},
 		l:                             logger,
 		metrics:                       metrics.Noop{},
@@ -196,5 +210,6 @@ func (s *Sablier) RemoveInstance(ctx context.Context, name string) error {
 	// because of an earlier failed start, and do not let a start in progress
 	// undo the stop.
 	s.markStoppedOnPurpose(name)
+	s.recordUnexpectedStop(ctx, name)
 	return s.sessions.Delete(ctx, name)
 }

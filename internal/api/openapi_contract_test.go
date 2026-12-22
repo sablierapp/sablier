@@ -42,6 +42,7 @@ func TestOpenAPIOperationIDs(t *testing.T) {
 	assert.DeepEqual(t, map[string]string{
 		"GET /health":                  "getHealth",
 		"GET /api/events":              "streamInstanceEvents",
+		"GET /api/instances/health":    "getInstancesHealth",
 		"GET /api/themes":              "listThemes",
 		"GET /api/dynamic/themes":      "listThemesLegacy",
 		"GET /api/strategies/dynamic":  "startDynamic",
@@ -129,6 +130,33 @@ func TestOpenAPIContract(t *testing.T) {
 			mock: func(m *apitest.MockSablier) {
 				m.EXPECT().RequestSession(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, errors.New("boom"))
 			}},
+
+		{name: "health ok", start: InstancesHealth, target: "/api/instances/health?names=web", status: http.StatusOK,
+			mock: func(m *apitest.MockSablier) {
+				m.EXPECT().InstancesHealth(gomock.Any(), []string{"web"}).Return(healthReport(sablier.HealthIdle), nil)
+			}},
+		{name: "health failing", start: InstancesHealth, target: "/api/instances/health?names=web", status: http.StatusServiceUnavailable,
+			mock: func(m *apitest.MockSablier) {
+				m.EXPECT().InstancesHealth(gomock.Any(), []string{"web"}).Return(healthReport(sablier.HealthFailing), nil)
+			}},
+		{name: "health validation", start: InstancesHealth, target: "/api/instances/health", status: http.StatusBadRequest},
+		{name: "health names and group", start: InstancesHealth, target: "/api/instances/health?names=web&group=test", status: http.StatusBadRequest},
+		{name: "health group ok", start: InstancesHealth, target: "/api/instances/health?group=test", status: http.StatusOK,
+			mock: func(m *apitest.MockSablier) {
+				m.EXPECT().GroupHealth(gomock.Any(), "test").Return(healthReport(sablier.HealthReady), nil)
+			}},
+		{name: "health group not found", start: InstancesHealth, target: "/api/instances/health?group=test", status: http.StatusNotFound,
+			mock: func(m *apitest.MockSablier) {
+				m.EXPECT().GroupHealth(gomock.Any(), "test").Return(nil, groupNotFound)
+			}},
+		{name: "health not managed", start: InstancesHealth, target: "/api/instances/health?names=web", status: http.StatusNotFound,
+			mock: func(m *apitest.MockSablier) {
+				m.EXPECT().InstancesHealth(gomock.Any(), gomock.Any()).Return(nil, sablier.ErrInstanceNotManaged{Name: "web"})
+			}},
+		{name: "health error", start: InstancesHealth, target: "/api/instances/health?names=web", status: http.StatusInternalServerError,
+			mock: func(m *apitest.MockSablier) {
+				m.EXPECT().InstancesHealth(gomock.Any(), gomock.Any()).Return(nil, errors.New("boom"))
+			}},
 	}
 
 	for _, tt := range tests {
@@ -158,4 +186,8 @@ func TestOpenAPIContract(t *testing.T) {
 			assert.NilError(t, err)
 		})
 	}
+}
+
+func healthReport(state sablier.HealthState) *sablier.HealthReport {
+	return &sablier.HealthReport{Instances: []sablier.InstanceHealth{{Name: "web", State: state}}}
 }

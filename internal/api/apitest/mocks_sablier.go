@@ -43,6 +43,21 @@ func (m *MockSablier) EXPECT() *MockSablierMockRecorder {
 	return m.recorder
 }
 
+// GroupHealth mocks base method.
+func (m *MockSablier) GroupHealth(ctx context.Context, group string) (*sablier.HealthReport, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GroupHealth", ctx, group)
+	ret0, _ := ret[0].(*sablier.HealthReport)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GroupHealth indicates an expected call of GroupHealth.
+func (mr *MockSablierMockRecorder) GroupHealth(ctx, group any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GroupHealth", reflect.TypeOf((*MockSablier)(nil).GroupHealth), ctx, group)
+}
+
 // Groups mocks base method.
 func (m *MockSablier) Groups() map[string][]string {
 	m.ctrl.T.Helper()
@@ -69,6 +84,21 @@ func (m *MockSablier) InstanceEvents(ctx context.Context, opts provider.Instance
 func (mr *MockSablierMockRecorder) InstanceEvents(ctx, opts any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InstanceEvents", reflect.TypeOf((*MockSablier)(nil).InstanceEvents), ctx, opts)
+}
+
+// InstancesHealth mocks base method.
+func (m *MockSablier) InstancesHealth(ctx context.Context, names []string) (*sablier.HealthReport, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InstancesHealth", ctx, names)
+	ret0, _ := ret[0].(*sablier.HealthReport)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// InstancesHealth indicates an expected call of InstancesHealth.
+func (mr *MockSablierMockRecorder) InstancesHealth(ctx, names any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InstancesHealth", reflect.TypeOf((*MockSablier)(nil).InstancesHealth), ctx, names)
 }
 
 // RequestReadySession mocks base method.

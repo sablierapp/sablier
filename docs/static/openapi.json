@@ -15,6 +15,41 @@
         },
         "type": "object"
       },
+      "api.InstanceHealthResponse": {
+        "properties": {
+          "message": {
+            "description": "Message explains the state, if there is something to explain.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "optional": {
+            "description": "Optional marks an instance that does not affect the status.",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "State is \"ready\", \"idle\", \"starting\" or \"failing\".",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "api.InstancesHealthResponse": {
+        "properties": {
+          "instances": {
+            "items": {
+              "$ref": "#/components/schemas/api.InstanceHealthResponse"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "Status is \"healthy\" or \"unhealthy\".",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "api.SessionResponse": {
         "properties": {
           "session": {
@@ -583,6 +618,89 @@
         "summary": "Instance events (SSE)",
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/instances/health": {
+      "get": {
+        "description": "Health of the requested instances for an external health check. Returns 200 when every instance is ready, starting, or idle (stopped because nobody uses it, and started by the next request), and 503 when one is failing. It never starts an instance nor extends a session. Provide either `names` or `group`, never both.",
+        "operationId": "getInstancesHealth",
+        "parameters": [
+          {
+            "description": "Instance name(s); repeat for multiple. An 'optional:' prefix makes an instance not affect the status. Mutually exclusive with group.",
+            "in": "query",
+            "name": "names",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Group name. Mutually exclusive with names.",
+            "in": "query",
+            "name": "group",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.InstancesHealthResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rfc7807.Problem"
+                }
+              }
+            },
+            "description": "Validation error"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rfc7807.Problem"
+                }
+              }
+            },
+            "description": "Group not found, or instance not managed"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rfc7807.Problem"
+                }
+              }
+            },
+            "description": "Internal error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.InstancesHealthResponse"
+                }
+              }
+            },
+            "description": "At least one instance is failing"
+          }
+        },
+        "summary": "Instances health",
+        "tags": [
+          "instances"
         ]
       }
     },
