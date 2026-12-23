@@ -145,16 +145,15 @@ jobs:
           fi
 
           GOEXPERIMENT=jsonv2 go tool -modfile=tools.mod gsa -o diff.txt "${{ steps.latest-release.outputs.artifact_path }}" "$built_path"
-          echo "diff<<EOF" >> $GITHUB_OUTPUT
-          echo "$(cat diff.txt)" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
 
-      - name: Comment diff on pull request
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-        uses: thollander/actions-comment-pull-request@24bffb9b452ba05a4f3f77933840a6a841d1b32b # v3.0.1
-        with:
-          message: |
-            ```
-            ${{ steps.diff.outputs.diff }}
-            ```
-          comment-tag: go-binary-diff
+      - name: Publish the diff as a pull request artifact
+        if: ${{ !cancelled() && steps.diff.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          printf '~~~\n%s\n~~~\n' "$(cat diff.txt)" > report.md
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/artifacts/binary-size" \
+            -F body=@report.md -f commit_oid="$HEAD_SHA" --silent
