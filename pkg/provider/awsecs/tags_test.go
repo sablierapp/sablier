@@ -18,7 +18,7 @@ func TestTagsToLabels(t *testing.T) {
 		{Key: aws.String(sablier.LabelGroup), Value: aws.String("  team-a   team-b ")},
 		{Key: aws.String(sablier.LabelRunningDays), Value: aws.String("Mon Tue")},
 		{Key: aws.String(sablier.LabelAntiAffinity), Value: aws.String("streaming")},
-		{Key: aws.String(sablier.LabelRunningHours), Value: aws.String("09:00-18:00")},
+		{Key: aws.String(sablier.LabelRunningHours), Value: aws.String("02:00-03:00 14:00-15:00")},
 		{Key: aws.String("Environment"), Value: aws.String("prod")},
 		{Key: aws.String("empty"), Value: nil},
 		{Key: nil, Value: aws.String("ignored")},
@@ -31,7 +31,7 @@ func TestTagsToLabels(t *testing.T) {
 		sablier.LabelGroup:        "team-a,team-b",
 		sablier.LabelRunningDays:  "Mon,Tue",
 		sablier.LabelAntiAffinity: "streaming",
-		sablier.LabelRunningHours: "09:00-18:00",
+		sablier.LabelRunningHours: "02:00-03:00,14:00-15:00",
 		"Environment":             "prod",
 		"empty":                   "",
 	})

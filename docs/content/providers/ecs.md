@@ -151,8 +151,8 @@ Separate the groups with spaces, because a [tag value](https://docs.aws.amazon.c
 
 #### Running hours {since="next"}
 
-- `sablier.running-hours` keeps the service running during a daily window.
-- `sablier.running-days` limits that window to some weekdays. Separate the days with spaces.
+- `sablier.running-hours` keeps the service running during one or more daily windows. Separate the windows with spaces.
+- `sablier.running-days` limits those windows to some weekdays. Separate the days with spaces.
 
 {{< example file="ecs/running-hours.yaml" region="sablier" >}}
 

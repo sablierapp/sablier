@@ -187,7 +187,7 @@
             "type": "string"
           },
           "runningHours": {
-            "description": "RunningHours is the validated daily keep-warm window\n(sablier.running-hours, \"HH:MM-HH:MM\"). It is kept in its validated\nstring form because that is the serializable canonical representation;\nparse it with ParseRunningHours where the window is evaluated.",
+            "description": "RunningHours is the validated daily keep-warm window list\n(sablier.running-hours, comma-separated \"HH:MM-HH:MM\" windows). It is\nkept in its validated string form because that is the serializable\ncanonical representation; parse it with ParseRunningHours where the\nwindow is evaluated.",
             "type": "string"
           },
           "scale": {
@@ -275,7 +275,7 @@
             "type": "string"
           },
           "runningHours": {
-            "description": "RunningHours is a daily keep-warm window in local time, parsed from\nthe sablier.running-hours label (format: HH:MM-HH:MM).",
+            "description": "RunningHours is a daily keep-warm window in local time, parsed from\nthe sablier.running-hours label (comma-separated HH:MM-HH:MM windows).",
             "type": "string"
           },
           "scaleConfig": {

@@ -7,36 +7,58 @@ import (
 	"time"
 )
 
-// RunningHours represents a daily window in local time where an instance
+// RunningHours represents the daily windows in local time where an instance
 // should be kept running.
 type RunningHours struct {
+	windows []runningHoursWindow
+}
+
+// runningHoursWindow is a single daily window, stored as minutes since
+// midnight. A start later than the end spans midnight.
+type runningHoursWindow struct {
 	startMinute int
 	endMinute   int
 }
 
-// ParseRunningHours parses a value in the form "HH:MM-HH:MM".
+// ParseRunningHours parses one or more comma-separated windows in the form
+// "HH:MM-HH:MM".
 //
-// The window is evaluated in local time (respecting TZ when configured).
-// Overnight windows are supported, for example "22:00-06:00".
+// The windows are evaluated in local time (respecting TZ when configured).
+// Overnight windows are supported, for example "22:00-06:00". Supplying
+// several windows keeps the instance warm during each of them, for example
+// "02:00-03:00,14:00-15:00".
 func ParseRunningHours(v string) (RunningHours, error) {
+	windows := make([]runningHoursWindow, 0, 1)
+	for part := range strings.SplitSeq(v, ",") {
+		w, err := parseRunningHoursWindow(part)
+		if err != nil {
+			return RunningHours{}, fmt.Errorf("invalid running-hours %q: %w", v, err)
+		}
+		windows = append(windows, w)
+	}
+
+	return RunningHours{windows: windows}, nil
+}
+
+func parseRunningHoursWindow(v string) (runningHoursWindow, error) {
 	parts := strings.Split(v, "-")
 	if len(parts) != 2 {
-		return RunningHours{}, fmt.Errorf("invalid running-hours %q: expected HH:MM-HH:MM", v)
+		return runningHoursWindow{}, fmt.Errorf("expected HH:MM-HH:MM")
 	}
 
 	start, err := parseClock(parts[0])
 	if err != nil {
-		return RunningHours{}, fmt.Errorf("invalid running-hours %q: %w", v, err)
+		return runningHoursWindow{}, err
 	}
 	end, err := parseClock(parts[1])
 	if err != nil {
-		return RunningHours{}, fmt.Errorf("invalid running-hours %q: %w", v, err)
+		return runningHoursWindow{}, err
 	}
 	if start == end {
-		return RunningHours{}, fmt.Errorf("invalid running-hours %q: start and end cannot be equal", v)
+		return runningHoursWindow{}, fmt.Errorf("start and end cannot be equal")
 	}
 
-	return RunningHours{startMinute: start, endMinute: end}, nil
+	return runningHoursWindow{startMinute: start, endMinute: end}, nil
 }
 
 func parseClock(s string) (int, error) {
@@ -58,28 +80,47 @@ func parseClock(s string) (int, error) {
 	return h*60 + m, nil
 }
 
-// WindowAt returns whether now is inside the running-hours window and, if so,
-// the start and end time of the active window.
+// WindowAt returns whether now is inside a running-hours window and, if so, the
+// start and end time of the active window.
+//
+// When several windows cover now, the one ending last is returned so a session
+// is extended to the furthest window end.
 func (r RunningHours) WindowAt(now time.Time) (start time.Time, end time.Time, in bool) {
+	for _, w := range r.windows {
+		windowStart, windowEnd, active := w.windowAt(now)
+		if !active {
+			continue
+		}
+		if !in || windowEnd.After(end) {
+			start, end, in = windowStart, windowEnd, true
+		}
+	}
+
+	return start, end, in
+}
+
+// windowAt returns whether now is inside this window and, if so, its start and
+// end time.
+func (w runningHoursWindow) windowAt(now time.Time) (start time.Time, end time.Time, in bool) {
 	loc := now.Location()
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	nowMinute := now.Hour()*60 + now.Minute()
 
-	if r.startMinute < r.endMinute {
-		start = midnight.Add(time.Duration(r.startMinute) * time.Minute)
-		end = midnight.Add(time.Duration(r.endMinute) * time.Minute)
+	if w.startMinute < w.endMinute {
+		start = midnight.Add(time.Duration(w.startMinute) * time.Minute)
+		end = midnight.Add(time.Duration(w.endMinute) * time.Minute)
 		return start, end, !now.Before(start) && now.Before(end)
 	}
 
 	// Overnight window, e.g. 22:00-06:00.
-	if nowMinute >= r.startMinute {
-		start = midnight.Add(time.Duration(r.startMinute) * time.Minute)
-		end = midnight.Add(24*time.Hour + time.Duration(r.endMinute)*time.Minute)
+	if nowMinute >= w.startMinute {
+		start = midnight.Add(time.Duration(w.startMinute) * time.Minute)
+		end = midnight.Add(24*time.Hour + time.Duration(w.endMinute)*time.Minute)
 		return start, end, !now.Before(start) && now.Before(end)
 	}
 
-	start = midnight.Add(-24*time.Hour + time.Duration(r.startMinute)*time.Minute)
-	end = midnight.Add(time.Duration(r.endMinute) * time.Minute)
+	start = midnight.Add(-24*time.Hour + time.Duration(w.startMinute)*time.Minute)
+	end = midnight.Add(time.Duration(w.endMinute) * time.Minute)
 	return start, end, !now.Before(start) && now.Before(end)
 }
 

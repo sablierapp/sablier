@@ -64,7 +64,7 @@ type InstanceInfo struct {
 	ReadyAt *time.Time `json:"readyAt,omitempty"`
 
 	// RunningHours is a daily keep-warm window in local time, parsed from
-	// the sablier.running-hours label (format: HH:MM-HH:MM).
+	// the sablier.running-hours label (comma-separated HH:MM-HH:MM windows).
 	RunningHours string `json:"runningHours,omitempty"`
 
 	// RunningDays restricts the RunningHours window to specific weekdays,
