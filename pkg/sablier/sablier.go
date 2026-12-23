@@ -19,6 +19,15 @@ type Sablier struct {
 
 	groups *groupRegistry
 
+	// groupSyncMu serialises the changes made to groups, and guards
+	// groupEvents: when each instance's groups were last set (see groupMark).
+	// A reconciliation leaves alone the instances changed after it began
+	// listing, as its listing may predate the change, and a group request
+	// keeps a member whose groups were set while it checked it was gone.
+	groupSyncMu sync.Mutex
+	groupSeq    uint64
+	groupEvents map[string]groupMark
+
 	// antiAffinity is the reverse index antagonist-group -> instances that back
 	// off from it, built from the sablier.anti-affinity label. It is kept in
 	// sync alongside groups by GroupWatch.
@@ -87,6 +96,7 @@ func New(logger *slog.Logger, store Store, provider Provider) *Sablier {
 		provider:                      provider,
 		sessions:                      store,
 		groups:                        newGroupRegistry(),
+		groupEvents:                   map[string]groupMark{},
 		antiAffinity:                  newGroupRegistry(),
 		suppressed:                    map[string]struct{}{},
 		pendingStarts:                 map[string]*pendingStart{},
@@ -164,7 +174,16 @@ func (s *Sablier) SessionsSnapshot() []metrics.SessionEntry {
 
 // SetGroups replaces the entire group registry. Changes are logged with a diff.
 func (s *Sablier) SetGroups(groups map[string][]string) {
+	s.groupSyncMu.Lock()
+	defer s.groupSyncMu.Unlock()
 	old, changed := s.groups.Set(groups)
+	for _, m := range []map[string][]string{old, groups} {
+		for _, instances := range m {
+			for _, inst := range instances {
+				s.markGroups(inst)
+			}
+		}
+	}
 	if changed {
 		s.l.Info("set groups",
 			slog.Any("old", old),
@@ -182,12 +201,18 @@ func (s *Sablier) GroupsForInstance(name string) []string {
 // SyncInstanceGroups sets the instance's group memberships to exactly newGroups,
 // adding and removing as needed. Returns the added and removed group names.
 func (s *Sablier) SyncInstanceGroups(instance string, newGroups []string) (added, removed []string) {
+	s.groupSyncMu.Lock()
+	defer s.groupSyncMu.Unlock()
+	s.markGroups(instance)
 	return s.groups.Sync(instance, newGroups)
 }
 
 // RemoveInstanceFromAllGroups removes instance from all groups it belongs to.
 // Returns the list of groups it was removed from.
 func (s *Sablier) RemoveInstanceFromAllGroups(instance string) []string {
+	s.groupSyncMu.Lock()
+	defer s.groupSyncMu.Unlock()
+	s.markGroups(instance)
 	return s.groups.Remove(instance)
 }
 
@@ -197,4 +222,40 @@ func (s *Sablier) RemoveInstance(ctx context.Context, name string) error {
 	// undo the stop.
 	s.markStoppedOnPurpose(name)
 	return s.sessions.Delete(ctx, name)
+}
+
+// groupMark records when an instance's groups were last set: seq orders the
+// changes (a clock may not tell them apart), at is when, to forget old marks.
+type groupMark struct {
+	seq uint64
+	at  time.Time
+}
+
+// markGroups records that instance's groups were set now. groupSyncMu must be
+// held.
+func (s *Sablier) markGroups(instance string) {
+	s.groupSeq++
+	s.groupEvents[instance] = groupMark{seq: s.groupSeq, at: time.Now()}
+}
+
+// markGroupsAsOf records instance's groups as they were at seq, an earlier
+// groupSequence. groupSyncMu must be held.
+func (s *Sablier) markGroupsAsOf(instance string, seq uint64) {
+	s.groupEvents[instance] = groupMark{seq: seq, at: time.Now()}
+}
+
+// groupsChangedSince reports whether instance's groups were set after seq.
+// groupSyncMu must be held.
+func (s *Sablier) groupsChangedSince(instance string, seq uint64) bool {
+	m, ok := s.groupEvents[instance]
+	return ok && m.seq > seq
+}
+
+// nextGroupSeq returns a new seq, for a listing or check about to begin:
+// changes made later have a greater one, and so do later listings and checks.
+func (s *Sablier) nextGroupSeq() uint64 {
+	s.groupSyncMu.Lock()
+	defer s.groupSyncMu.Unlock()
+	s.groupSeq++
+	return s.groupSeq
 }
