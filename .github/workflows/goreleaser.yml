@@ -39,6 +39,7 @@ jobs:
           cache-dependency-path: |
             go.sum
             tools.mod
+            .goreleaser.yaml
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -74,7 +75,7 @@ jobs:
           # tag: full release. main: snapshot without docker (goreleaser OSS can't
           # push from a branch; we build the moving :next image below from the
           # binaries it produced). PR: snapshot, for build validation.
-          args: ${{ github.ref_type == 'tag' && 'release --clean' || (github.ref == 'refs/heads/main' && 'release --clean --snapshot --skip=docker' || 'release --clean --snapshot') }}
+          args: ${{ github.ref_type == 'tag' && 'release --clean' || (github.ref == 'refs/heads/main' && 'release --clean --snapshot --skip=docker' || 'release --clean --snapshot --skip=before') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
