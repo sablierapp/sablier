@@ -87,7 +87,7 @@ jobs:
       run: cat test-report.json | go tool -modfile=tools.mod go-test-report
 
     - name: SonarQube Scan
-      uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+      uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
       # SONAR_TOKEN is not exposed to fork PRs, so the scan only runs for branches
       # pushed to this repo (pushes to main and same-repo PRs), never for forks.
       if: ${{ !cancelled() && github.actor != 'dependabot[bot]' && !github.event.pull_request.head.repo.fork }}
