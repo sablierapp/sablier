@@ -11,11 +11,9 @@ permissions:
 
 jobs:
   release:
-    # GITHUB_TOKEN only checks out the code: Release Please writes with the
-    # GitHub App token below, which carries its own permissions.
     permissions:
       contents: read
-      id-token: write # to authenticate as the GitHub App
+      id-token: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -25,9 +23,7 @@ jobs:
         id: github-app-token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          # No private key: the app trusts this workflow on main through a workload
-          # federation policy. Renaming this file or the branch breaks the match.
-          client-id: Iv23liWcvTDNoiSVFlCU
+          client-id: ${{ vars.SABLIER_GITHUB_APP_CLIENT_ID }}
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
