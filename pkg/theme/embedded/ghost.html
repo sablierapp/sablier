@@ -5,7 +5,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>Sablier</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-    <meta http-equiv="refresh" content="{{ .RefreshFrequency }}" />
+    {{ if not .EventsURL }}<meta http-equiv="refresh" content="{{ .RefreshFrequency }}" />{{ end }}
     <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
     <link rel="dns-prefetch" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css2?family=Open+Sans:wght@400;700&display=swap" rel="stylesheet">
@@ -67,5 +67,6 @@
         </div>]
     </div>
 </div>
+{{ template "sablier-events" . }}
 </body>
 </html>

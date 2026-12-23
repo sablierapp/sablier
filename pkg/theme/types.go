@@ -34,6 +34,9 @@ type Options struct {
 	InstanceStates   []Instance
 	SessionDuration  time.Duration
 	RefreshFrequency time.Duration
+	// EventsURL is where the page follows the state of the session, from the
+	// reverse proxy plugin; empty when the plugin does not serve it.
+	EventsURL string
 }
 
 // TemplateData is the data passed to a theme template when rendering a loading page.
@@ -44,4 +47,5 @@ type TemplateData struct {
 	SessionDuration  string     `jsonschema:"description=Human-readable remaining session duration (e.g. '1 hour 30 minutes').,example=1 hour 30 minutes"`
 	RefreshFrequency string     `jsonschema:"description=Page auto-refresh interval in whole seconds as a string (e.g. '30').,example=5"`
 	Version          string     `jsonschema:"description=Current Sablier server version string (e.g. '1.8.0').,example=1.8.0"`
+	EventsURL        string     `jsonschema:"description=Relative URL of the reverse proxy plugin's events stream of the session (e.g. '.sablier/events'). Empty when the plugin does not serve one. The sablier-events template uses it to reload the page as soon as the session is ready.,example=.sablier/events"`
 }

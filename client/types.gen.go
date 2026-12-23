@@ -378,6 +378,9 @@ type StartDynamicParams struct {
 
 	// Theme Theme name for the waiting page.
 	Theme *string `form:"theme,omitempty" json:"theme,omitempty"`
+
+	// EventsUrl Relative URL of the reverse proxy plugin's events stream of the session (e.g. .sablier/events). The waiting page then reloads as soon as the session is ready, instead of every refresh_frequency.
+	EventsUrl *string `form:"events_url,omitempty" json:"events_url,omitempty"`
 }
 
 // StartPokeParams defines parameters for StartPoke.

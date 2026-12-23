@@ -22,7 +22,7 @@ type Themes struct {
 
 func New(logger *slog.Logger) (*Themes, error) {
 	themes := &Themes{
-		themes: template.New("root"),
+		themes: newThemeSet(),
 		l:      logger,
 	}
 
@@ -38,7 +38,7 @@ func New(logger *slog.Logger) (*Themes, error) {
 
 func NewWithCustomThemes(custom fs.FS, logger *slog.Logger) (*Themes, error) {
 	themes := &Themes{
-		themes: template.New("root"),
+		themes: newThemeSet(),
 		l:      logger,
 	}
 

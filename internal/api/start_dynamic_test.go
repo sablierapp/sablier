@@ -3,6 +3,8 @@ package api
 import (
 	"errors"
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -77,6 +79,32 @@ func TestStartDynamic(t *testing.T) {
 		r := PerformRequest(app, "GET", "/api/strategies/dynamic?names=test&theme=bad")
 		assert.Equal(t, http.StatusInternalServerError, r.Code)
 		assert.Equal(t, rfc7807.JSONMediaType, r.Header().Get("Content-Type"))
+	})
+	t.Run("StartDynamicEventsURLMustBeRelative", func(t *testing.T) {
+		for _, eventsURL := range []string{
+			"https://elsewhere.example/events",
+			"//elsewhere.example/events",
+			"javascript:alert(1)",
+			"%zz", // not a URL
+		} {
+			app, router, strategy, _ := NewApiTest(t)
+			StartDynamic(router, strategy)
+			// No session expectation: the request is refused before any
+			// instance is started.
+			r := PerformRequest(app, "GET", "/api/strategies/dynamic?group=test&events_url="+url.QueryEscape(eventsURL))
+			assert.Equal(t, http.StatusBadRequest, r.Code, eventsURL)
+			assert.Equal(t, rfc7807.JSONMediaType, r.Header().Get("Content-Type"))
+		}
+	})
+	t.Run("StartDynamicEventsURL", func(t *testing.T) {
+		app, router, strategy, m := NewApiTest(t)
+		StartDynamic(router, strategy)
+		m.EXPECT().RequestSessionGroup(gomock.Any(), "test", gomock.Any()).Return(session(), nil)
+		r := PerformRequest(app, "GET", "/api/strategies/dynamic?group=test&events_url=.sablier/events")
+		assert.Equal(t, http.StatusOK, r.Code)
+		body := r.Body.String()
+		assert.Assert(t, strings.Contains(body, `new EventSource(".sablier/events")`), body)
+		assert.Assert(t, !strings.Contains(body, `http-equiv="refresh"`), "the page follows the stream instead of refreshing")
 	})
 	t.Run("StartDynamicByNames", func(t *testing.T) {
 		app, router, strategy, m := NewApiTest(t)
