@@ -72,6 +72,9 @@ func InstanceEvents(router *gin.RouterGroup, s *ServeStrategy) {
 
 		stream := s.Sablier.InstanceEvents(c.Request.Context(), opts)
 
+		// gin's SSEvent sets the Content-Type with the first event, too late
+		// for headers sent before it.
+		c.Header("Content-Type", "text/event-stream")
 		c.Header("X-Accel-Buffering", "no")
 		c.Header("Cache-Control", "no-cache")
 		c.Header("Connection", "keep-alive")
@@ -79,6 +82,12 @@ func InstanceEvents(router *gin.RouterGroup, s *ServeStrategy) {
 
 		// Get the flusher for real HTTP connections (absent in unit tests).
 		flusher, canFlush := c.Writer.(http.Flusher)
+
+		// Send the headers now: without them, a client waits for its
+		// response until the first event, which may take long.
+		if canFlush {
+			flusher.Flush()
+		}
 
 		for {
 			select {
