@@ -32,7 +32,7 @@ func (s *Sablier) OnInstanceExpired(ctx context.Context) func(string) {
 func onInstanceExpired(ctx context.Context, provider Provider, recorder metrics.Recorder, logger *slog.Logger, verifyEnabled bool) func(string) {
 	return func(_key string) {
 		go func(key string) {
-			logger.InfoContext(ctx, "instance expired", slog.String("instance", key))
+			logger.DebugContext(ctx, "instance expired", slog.String("instance", key))
 			if verifyEnabled {
 				info, err := provider.InstanceInspect(ctx, key)
 				if err != nil {
@@ -44,7 +44,7 @@ func onInstanceExpired(ctx context.Context, provider Provider, recorder metrics.
 					return
 				}
 			}
-			err := provider.InstanceStop(ctx, key)
+			err := stopInstance(ctx, provider, logger, key, stopSourceExpiration)
 			if err != nil {
 				logger.ErrorContext(ctx, "instance expired could not be stopped from provider", slog.String("instance", key), slog.Any("error", err))
 			}

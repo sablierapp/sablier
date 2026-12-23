@@ -17,6 +17,12 @@ import (
 // By default, Sablier does not stop all already running instances. Meaning that you need to make an
 // initial request in order to trigger the scaling to zero.
 func (s *Sablier) StopAllUnregisteredInstances(ctx context.Context) error {
+	return s.stopAllUnregisteredInstances(ctx, stopSourceStartup)
+}
+
+// stopAllUnregisteredInstances is StopAllUnregisteredInstances, with the
+// source logged with each stop.
+func (s *Sablier) stopAllUnregisteredInstances(ctx context.Context, source stopSource) error {
 	instances, err := s.provider.InstanceList(ctx, provider.InstanceListOptions{
 		All: false, // Only running instances
 	})
@@ -37,21 +43,21 @@ func (s *Sablier) StopAllUnregisteredInstances(ctx context.Context) error {
 	waitGroup := errgroup.Group{}
 
 	for _, name := range unregistered {
-		waitGroup.Go(s.stopFunc(ctx, name))
+		waitGroup.Go(s.stopFunc(ctx, name, source))
 	}
 
 	return waitGroup.Wait()
 }
 
-func (s *Sablier) stopFunc(ctx context.Context, name string) func() error {
+func (s *Sablier) stopFunc(ctx context.Context, name string, source stopSource) func() error {
 	return func() error {
-		err := s.provider.InstanceStop(ctx, name)
+		err := stopInstance(ctx, s.provider, s.l, name, source)
 		if err != nil {
 			s.l.ErrorContext(ctx, "failed to stop instance", slog.String("instance", name), slog.Any("error", err))
 			return err
 		}
 		s.metrics.RecordInstanceStop(name, "unregistered")
-		s.l.InfoContext(ctx, "stopped unregistered instance", slog.String("instance", name), slog.String("reason", "instance is enabled but not started by Sablier"))
+		s.l.DebugContext(ctx, "stopped unregistered instance", slog.String("instance", name), slog.String("reason", "instance is enabled but not started by Sablier"))
 		return nil
 	}
 }
@@ -111,7 +117,9 @@ func (s *Sablier) WatchAndStopExternallyStarted(ctx context.Context) {
 	var scans sync.WaitGroup
 	defer scans.Wait()
 	scans.Go(func() {
-		s.scanPeriodically(ctx, s.StopAllUnregisteredInstances, "unregistered instance scan failed")
+		s.scanPeriodically(ctx, func(ctx context.Context) error {
+			return s.stopAllUnregisteredInstances(ctx, stopSourceReconciliation)
+		}, "unregistered instance scan failed")
 	})
 
 	for {
@@ -133,8 +141,8 @@ func (s *Sablier) WatchAndStopExternallyStarted(ctx context.Context) {
 				s.l.DebugContext(ctx, "instance started by Sablier, skipping", slog.String("instance", info.Info.Name))
 				continue
 			}
-			s.l.InfoContext(ctx, "externally started instance detected, stopping", slog.String("instance", info.Info.Name))
-			if err := s.provider.InstanceStop(ctx, info.Info.Name); err != nil {
+			s.l.DebugContext(ctx, "externally started instance detected, stopping", slog.String("instance", info.Info.Name))
+			if err := stopInstance(ctx, s.provider, s.l, info.Info.Name, stopSourceStartedEvent); err != nil {
 				s.l.ErrorContext(ctx, "failed to stop externally-started instance", slog.String("instance", info.Info.Name), slog.Any("error", err))
 			} else {
 				s.metrics.RecordInstanceStop(info.Info.Name, "externally-started")
