@@ -112,7 +112,7 @@ At startup Sablier reads `css/style.css`, `imgs/logo.png`, and `js/app.js` relat
 
 ## Create a custom theme
 
-Themes are served using [Go Templates](https://pkg.go.dev/text/template).
+Themes are served using [Go Templates](https://pkg.go.dev/text/template). A theme can read the values below but cannot call methods on them: use `{{ $instance.Error }}`, not `{{ $instance.Error.Error }}`.
 
 ### Available Go template values
 

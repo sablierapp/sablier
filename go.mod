@@ -3,6 +3,7 @@ module github.com/sablierapp/sablier
 go 1.27.5
 
 require (
+	github.com/DataDog/datadog-agent/pkg/template v0.87.0
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/config v1.33.30
 	github.com/aws/aws-sdk-go-v2/service/ecs v1.107.1
