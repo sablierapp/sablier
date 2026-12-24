@@ -33,6 +33,8 @@ builds:
       - -X github.com/sablierapp/sablier/pkg/version.BuildUser=goreleaser
     tags:
       - nomsgpack
+      - validator_novalidatefn
+      - grpcnotrace
     flags:
       - -trimpath
 

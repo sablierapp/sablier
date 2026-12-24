@@ -2,7 +2,7 @@
 
 .DEFAULT_GOAL := build
 
-export GOFLAGS=-tags=nomsgpack
+export GOFLAGS=-tags=nomsgpack,validator_novalidatefn,grpcnotrace
 
 run:
 	go run ./cmd/sablier start --storage.file=state.json --logging.level=debug

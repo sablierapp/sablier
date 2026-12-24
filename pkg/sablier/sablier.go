@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/go-cmp/cmp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace"
 
@@ -162,14 +161,13 @@ func (s *Sablier) SessionsSnapshot() []metrics.SessionEntry {
 	return out
 }
 
-// SetGroups replaces the entire group registry. Changes are logged with a diff.
+// SetGroups replaces the entire group registry. Changes are logged.
 func (s *Sablier) SetGroups(groups map[string][]string) {
 	old, changed := s.groups.Set(groups)
 	if changed {
 		s.l.Info("set groups",
 			slog.Any("old", old),
 			slog.Any("new", groups),
-			slog.Any("diff", cmp.Diff(old, groups)),
 		)
 	}
 }
