@@ -1,4 +1,4 @@
-golang 1.27.3
-golangci-lint 2.15.0
-goreleaser 2.15.4
-hugo 0.163.3
+golang 1.27.5
+golangci-lint 2.16.0
+goreleaser 2.20.7
+hugo 0.170.1
