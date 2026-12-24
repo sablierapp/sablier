@@ -3,11 +3,12 @@ package theme
 import (
 	"embed"
 	"fmt"
-	"html/template"
 	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
+
+	template "github.com/DataDog/datadog-agent/pkg/template/html"
 )
 
 // List of built-it themes
