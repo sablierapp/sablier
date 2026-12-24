@@ -42,7 +42,7 @@ jobs:
     permissions:
       contents: read
     env:
-      HUGO_VERSION: 0.163.3
+      HUGO_VERSION: 0.170.1
       HUGO_ENVIRONMENT: production
     steps:
       - name: Install Hugo CLI (extended)

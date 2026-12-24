@@ -29,7 +29,7 @@ jobs:
     name: Check internal links
     runs-on: ubuntu-latest
     env:
-      HUGO_VERSION: 0.163.3
+      HUGO_VERSION: 0.170.1
     steps:
       - name: Install Hugo CLI (extended)
         run: |
