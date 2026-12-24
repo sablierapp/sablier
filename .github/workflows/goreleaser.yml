@@ -133,6 +133,7 @@ jobs:
           wget -q $artifact_url -O sablier_${version}_linux-amd64
           tar -xzf sablier_${version}_linux-amd64
           echo "artifact_path=sablier" >> $GITHUB_OUTPUT
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Compare the downloaded binary with the built binary
         if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
@@ -145,7 +146,7 @@ jobs:
             exit 1
           fi
 
-          GOEXPERIMENT=jsonv2 go tool -modfile=tools.mod gsa -o diff.txt "${{ steps.latest-release.outputs.artifact_path }}" "$built_path"
+          GOEXPERIMENT=jsonv2 go tool -modfile=tools.mod gsa -f json -o diff.json "${{ steps.latest-release.outputs.artifact_path }}" "$built_path"
 
       - name: Publish the diff as a pull request artifact
         if: ${{ !cancelled() && steps.diff.outcome == 'success' }}
@@ -154,7 +155,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          VERSION: ${{ steps.latest-release.outputs.version }}
         run: |
-          printf '~~~\n%s\n~~~\n' "$(cat diff.txt)" > report.md
+          jq -r --arg version "$VERSION" -f .github/scripts/binary-size.jq diff.json | tee report.md >> "$GITHUB_STEP_SUMMARY"
           gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/artifacts/binary-size" \
             -F body=@report.md -f commit_oid="$HEAD_SHA" --silent
