@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.22.2](https://github.com/sablierapp/sablier/compare/v1.22.1...v1.22.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **api:** send the events stream headers as soon as a client subscribes ([#1347](https://github.com/sablierapp/sablier/issues/1347)) ([afe0df5](https://github.com/sablierapp/sablier/commit/afe0df5ec30f4ba4fc7657c115c8e75283252bc4))
+
+
+### Performance Improvements
+
+* reduce the linux/amd64 binary from 80 MB to 45 MB by letting the linker remove unused code ([#1392](https://github.com/sablierapp/sablier/issues/1392)) ([1083217](https://github.com/sablierapp/sablier/commit/1083217b08a395ed4b8e14191817ffcd60f89f48))
+* **theme:** render themes without method lookups. Custom themes can no longer call methods: replace `.Error.Error` with `.Error` ([#1393](https://github.com/sablierapp/sablier/issues/1393)) ([789c228](https://github.com/sablierapp/sablier/commit/789c22841ca6310514ea9802a454616d650eef79))
+
+
+### Documentation
+
+* fix the theme schema link in CONTRIBUTING.md ([#1375](https://github.com/sablierapp/sablier/issues/1375)) ([b4f6f2c](https://github.com/sablierapp/sablier/commit/b4f6f2c192a1eda8ffbbde4c6cc8f2f4f9fbed93))
+* remove the retired Go Report Card badge ([#1380](https://github.com/sablierapp/sablier/issues/1380)) ([a0c73f3](https://github.com/sablierapp/sablier/commit/a0c73f382edff9def9ebf569d1269330abb1c90a))
+
+
+### Chores
+
+* **sablier:** remove the diff field from the "set groups" log message, which keeps the old and new values ([#1392](https://github.com/sablierapp/sablier/issues/1392)) ([1083217](https://github.com/sablierapp/sablier/commit/1083217b08a395ed4b8e14191817ffcd60f89f48))
+
 ## [1.22.1](https://github.com/sablierapp/sablier/compare/v1.22.0...v1.22.1) (2026-12-01)
 
 
