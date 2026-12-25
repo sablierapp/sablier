@@ -41,6 +41,7 @@ const (
 type failedStart struct {
 	failures int       // consecutive failed starts, drives the backoff
 	retryAt  time.Time // earliest time a request may start the instance again
+	failedAt time.Time // time of the last failure, for InstancesHealth
 }
 
 func startRetryDelay(failures int) time.Duration {
@@ -313,6 +314,8 @@ func (s *Sablier) requestStart(ctx context.Context, name string, rejectUnlabeled
 // undoIfStoppedMeanwhile): a failed start may still bring the workload up
 // later, for example after InstanceStartTimeout.
 func (s *Sablier) dispatchStart(ctx context.Context, name string, ps *pendingStart) {
+	s.resetHealth(name)
+
 	// Begin metrics tracking BEFORE dispatching the goroutine.
 	// Idempotent — if a previous Begin was already recorded, it is preserved.
 	s.metrics.RecordReadyWaitBegin(name)
@@ -349,6 +352,7 @@ func (s *Sablier) dispatchStart(ctx context.Context, name string, ps *pendingSta
 					s.failedStarts[name] = fs
 				}
 				fs.failures++
+				fs.failedAt = time.Now()
 				fs.retryAt = time.Now().Add(startRetryDelay(fs.failures))
 			}
 			s.pendingMu.Unlock()
@@ -388,6 +392,7 @@ func (s *Sablier) undoIfStoppedMeanwhile(ctx context.Context, name string, stopR
 	}
 	s.l.InfoContext(ctx, "stopping instance again after its start",
 		slog.String("instance", name), slog.String("reason", reason))
+	defer s.expectStop(name)()
 	if err := s.provider.InstanceStop(ctx, name); err != nil {
 		s.l.ErrorContext(ctx, "cannot stop instance after its start",
 			slog.String("instance", name), slog.Any("error", err))

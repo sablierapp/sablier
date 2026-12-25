@@ -45,7 +45,9 @@ func (s *Sablier) StopAllUnregisteredInstances(ctx context.Context) error {
 
 func (s *Sablier) stopFunc(ctx context.Context, name string) func() error {
 	return func() error {
+		stopped := s.expectStop(name)
 		err := s.provider.InstanceStop(ctx, name)
+		stopped()
 		if err != nil {
 			s.l.ErrorContext(ctx, "failed to stop instance", slog.String("instance", name), slog.Any("error", err))
 			return err
@@ -134,7 +136,10 @@ func (s *Sablier) WatchAndStopExternallyStarted(ctx context.Context) {
 				continue
 			}
 			s.l.InfoContext(ctx, "externally started instance detected, stopping", slog.String("instance", info.Info.Name))
-			if err := s.provider.InstanceStop(ctx, info.Info.Name); err != nil {
+			stopped := s.expectStop(info.Info.Name)
+			err := s.provider.InstanceStop(ctx, info.Info.Name)
+			stopped()
+			if err != nil {
 				s.l.ErrorContext(ctx, "failed to stop externally-started instance", slog.String("instance", info.Info.Name), slog.Any("error", err))
 			} else {
 				s.metrics.RecordInstanceStop(info.Info.Name, "externally-started")
