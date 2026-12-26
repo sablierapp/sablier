@@ -69,6 +69,38 @@ func TestInstanceRequest_NewInstance_StartsAsync(t *testing.T) {
 	})
 }
 
+// The pre-start inspect describes the instance before the start, e.g. a Docker
+// container stopped by SIGTERM reports `container exited with code "143"`. That
+// message must not stay on the starting session, where the waiting page shows it
+// as the instance's error until the start completes.
+func TestInstanceRequest_NewInstance_DropsPreStartMessage(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		manager, sessions, provider := setupSablier(t)
+		ctx := t.Context()
+
+		exited := sablier.InstanceInfo{
+			Name: "seerr", CurrentReplicas: 0, DesiredReplicas: 1, Status: sablier.InstanceStatusError,
+			Message:  `container exited with code "143"`,
+			Provider: "docker", Docker: &sablier.DockerContainerInfo{ID: "seerr", Image: "seerr:latest"},
+		}
+		starting := exited
+		starting.Status = sablier.InstanceStatusStarting
+		starting.Message = ""
+
+		sessions.EXPECT().Get(ctx, "seerr").Return(sablier.InstanceInfo{}, store.ErrKeyNotFound)
+		provider.EXPECT().InstanceInspect(gomock.Any(), "seerr").Return(exited, nil)
+		provider.EXPECT().InstanceStart(gomock.Any(), "seerr").Return(nil)
+		sessions.EXPECT().Put(ctx, starting, time.Minute).Return(nil)
+
+		info, err := manager.InstanceRequest(ctx, "seerr", time.Minute)
+		assert.NilError(t, err)
+		assert.DeepEqual(t, info, starting)
+
+		// The start goroutine logs through t: let it finish before the test ends.
+		synctest.Wait()
+	})
+}
+
 func TestRequestSession_NewUnlabeledRejectedWhenRejectUnlabeledRequestsEnabled(t *testing.T) {
 	for _, enabled := range []string{"", "false"} {
 		t.Run("enabled="+enabled, func(t *testing.T) {
@@ -886,6 +918,62 @@ func TestInstanceRequest_StartFailedWithActiveSession_StartsAgainAfterBackoff(t 
 		default:
 			t.Fatal("instance was never started again")
 		}
+	})
+}
+
+// A start retried after a failure must not keep the message of the inspect
+// that preceded it: it described the failed attempt, not the new start.
+func TestInstanceRequest_StartFailed_RetryDropsPreviousMessage(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		manager, sessions, provider := setupSablier(t)
+		ctx := t.Context()
+
+		stoppedInfo := sablier.InstanceInfo{
+			Name: "web", CurrentReplicas: 0, DesiredReplicas: 1, Status: sablier.InstanceStatusStopped,
+			Provider: "docker",
+		}
+		starting := stoppedInfo
+		starting.Status = sablier.InstanceStatusStarting
+		exited := stoppedInfo
+		exited.Status = sablier.InstanceStatusError
+		exited.Message = `container exited with code "1"`
+
+		gomock.InOrder(
+			provider.EXPECT().InstanceStart(gomock.Any(), "web").Return(errors.New("port is already allocated")),
+			provider.EXPECT().InstanceStart(gomock.Any(), "web").Return(nil),
+		)
+		gomock.InOrder(
+			provider.EXPECT().InstanceInspect(gomock.Any(), "web").Return(stoppedInfo, nil), // pre-start inspect
+			provider.EXPECT().InstanceInspect(gomock.Any(), "web").Return(exited, nil),      // status check within the backoff
+		)
+
+		// 1st request: no session, the async start fails.
+		sessions.EXPECT().Get(ctx, "web").Return(sablier.InstanceInfo{}, store.ErrKeyNotFound)
+		sessions.EXPECT().Put(ctx, starting, time.Minute).Return(nil)
+		_, err := manager.InstanceRequest(ctx, "web", time.Minute)
+		assert.NilError(t, err)
+		synctest.Wait()
+
+		// 2nd request: the failure is surfaced once.
+		sessions.EXPECT().Get(ctx, "web").Return(starting, nil)
+		_, err = manager.InstanceRequest(ctx, "web", time.Minute)
+		assert.ErrorContains(t, err, "instance start failed: port is already allocated")
+
+		// 3rd request, within the backoff: the inspect stores the exit message.
+		sessions.EXPECT().Get(ctx, "web").Return(starting, nil)
+		sessions.EXPECT().Put(ctx, exited, time.Minute).Return(nil)
+		_, err = manager.InstanceRequest(ctx, "web", time.Minute)
+		assert.NilError(t, err)
+
+		// 4th request, after the backoff: started again without the old message.
+		time.Sleep(2 * time.Second)
+		sessions.EXPECT().Get(ctx, "web").Return(exited, nil)
+		sessions.EXPECT().Put(ctx, starting, time.Minute).Return(nil)
+		info, err := manager.InstanceRequest(ctx, "web", time.Minute)
+		assert.NilError(t, err)
+		assert.DeepEqual(t, info, starting)
+
+		synctest.Wait()
 	})
 }
 
