@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.3](https://github.com/sablierapp/sablier/compare/v1.22.2...v1.22.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **deps:** update vulnerable dependencies and add govulncheck ([#1395](https://github.com/sablierapp/sablier/issues/1395)) ([3dacc1c](https://github.com/sablierapp/sablier/commit/3dacc1cbfd32e031605220f1e563fb726fd298ea))
+
 ## [1.22.2](https://github.com/sablierapp/sablier/compare/v1.22.1...v1.22.2) (2026-12-24)
 
 
