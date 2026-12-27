@@ -78,6 +78,27 @@ type ApiInstanceEntryResponse struct {
 	Optional *bool                `json:"optional,omitempty"`
 }
 
+// ApiInstanceHealthResponse defines model for api.InstanceHealthResponse.
+type ApiInstanceHealthResponse struct {
+	// Message Message explains the state, if there is something to explain.
+	Message *string `json:"message,omitempty"`
+	Name    *string `json:"name,omitempty"`
+
+	// Optional Optional marks an instance that does not affect the status.
+	Optional *bool `json:"optional,omitempty"`
+
+	// State State is "ready", "idle", "starting" or "failing".
+	State *string `json:"state,omitempty"`
+}
+
+// ApiInstancesHealthResponse defines model for api.InstancesHealthResponse.
+type ApiInstancesHealthResponse struct {
+	Instances *[]ApiInstanceHealthResponse `json:"instances,omitempty"`
+
+	// Status Status is "healthy" or "unhealthy".
+	Status *string `json:"status,omitempty"`
+}
+
 // ApiSessionResponse defines model for api.SessionResponse.
 type ApiSessionResponse struct {
 	Session *ApiSessionStateResponse `json:"session,omitempty"`
@@ -338,6 +359,15 @@ type StreamInstanceEventsParams struct {
 	Names *[]string `form:"names,omitempty" json:"names,omitempty"`
 
 	// Group Only stream events of the instances of this group, following instances that join or leave it while the stream is open. Mutually exclusive with names.
+	Group *string `form:"group,omitempty" json:"group,omitempty"`
+}
+
+// GetInstancesHealthParams defines parameters for GetInstancesHealth.
+type GetInstancesHealthParams struct {
+	// Names Instance name(s); repeat for multiple. An 'optional:' prefix makes an instance not affect the status. Mutually exclusive with group.
+	Names *[]string `form:"names,omitempty" json:"names,omitempty"`
+
+	// Group Group name. Mutually exclusive with names.
 	Group *string `form:"group,omitempty" json:"group,omitempty"`
 }
 

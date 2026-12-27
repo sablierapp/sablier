@@ -55,6 +55,11 @@ type InstanceInfo struct {
 	Podman          *PodmanContainerInfo    `json:"podman,omitempty"`
 	Nomad           *NomadTaskGroupInfo     `json:"nomad,omitempty"`
 
+	// NotStarted reports that the instance was created but never started. Its
+	// status is then starting, like one that is really starting. Only
+	// InstancesHealth needs the difference, so it is not part of the API.
+	NotStarted bool `json:"-"`
+
 	// ReadyAfter is the minimum duration to wait after the instance first
 	// reports ready before Sablier considers it truly ready. Set via the
 	// sablier.ready-after label (e.g. "30s"). Zero means no extra wait.

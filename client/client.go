@@ -23,11 +23,13 @@ const (
 	SessionStatusNotReady = "not-ready"
 )
 
-// Paths of the strategy endpoints, checked against the spec by TestPathsMatchSpec.
+// Paths of the endpoints, checked against the spec by TestPathsMatchSpec.
 const (
 	pathStartDynamic  = "/api/strategies/dynamic"
 	pathStartBlocking = "/api/strategies/blocking"
 	pathStartPoke     = "/api/strategies/poke"
+
+	pathGetInstancesHealth = "/api/instances/health"
 )
 
 const problemMediaType = "application/problem+json"
@@ -78,7 +80,7 @@ func New(baseURL string, opts ...Option) (*Client, error) {
 	return c, nil
 }
 
-// Response is Sablier's answer to a strategy call. Any HTTP response,
+// Response is Sablier's answer to a call. Any HTTP response,
 // including 4xx and 5xx, is a Response: callers decide whether to forward it.
 type Response struct {
 	StatusCode int
@@ -135,7 +137,13 @@ func (c *Client) StartPoke(ctx context.Context, params StartPokeParams) (*Respon
 	return c.get(ctx, pathStartPoke, params)
 }
 
-// get calls a strategy endpoint. The error is only for failures to get an
+// GetInstancesHealth returns the health of instances without starting them. The
+// status code is 200 when they are healthy and 503 when one is failing.
+func (c *Client) GetInstancesHealth(ctx context.Context, params GetInstancesHealthParams) (*Response, error) {
+	return c.get(ctx, pathGetInstancesHealth, params)
+}
+
+// get calls an endpoint. The error is only for failures to get an
 // HTTP response: transport errors, cancellation, or an unreadable body.
 func (c *Client) get(ctx context.Context, path string, params any) (*Response, error) {
 	resp, err := c.do(ctx, path, params, nil)

@@ -27,4 +27,5 @@ func registerRoutes(ctx context.Context, router *gin.Engine, serverConf config.S
 	api.StartPoke(APIv1, s)
 	api.ListThemes(APIv1, s)
 	api.InstanceEvents(APIv1, s)
+	api.InstancesHealth(APIv1, s)
 }

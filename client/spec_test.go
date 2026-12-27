@@ -12,7 +12,7 @@ import (
 // and checks it reaches the query under its spec name, so a parameter type
 // that encodeQuery does not handle fails here rather than in a plugin.
 func TestEveryParamIsEncoded(t *testing.T) {
-	for _, params := range []any{StartDynamicParams{}, StartBlockingParams{}, StartPokeParams{}, StreamInstanceEventsParams{}} {
+	for _, params := range []any{StartDynamicParams{}, StartBlockingParams{}, StartPokeParams{}, StreamInstanceEventsParams{}, GetInstancesHealthParams{}} {
 		v := reflect.New(reflect.TypeOf(params)).Elem()
 		for i := 0; i < v.NumField(); i++ {
 			field := v.Field(i)
@@ -61,6 +61,7 @@ func TestPathsMatchSpec(t *testing.T) {
 		"startBlocking":        pathStartBlocking,
 		"startPoke":            pathStartPoke,
 		"streamInstanceEvents": pathStreamInstanceEvents,
+		"getInstancesHealth":   pathGetInstancesHealth,
 	} {
 		if pathOf[operationID] != path {
 			t.Errorf("%s: client uses %q, spec says %q", operationID, path, pathOf[operationID])

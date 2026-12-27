@@ -128,6 +128,7 @@ func createMap(instances []sablier.InstanceInfo) map[string]sablier.InstanceInfo
 func TestSessionsManager(t *testing.T) {
 	t.Run("RemoveInstance", func(t *testing.T) {
 		manager, store, _ := setupSablier(t)
+		store.EXPECT().Get(gomock.Any(), "test").Return(sablier.InstanceInfo{Name: "test"}, nil)
 		store.EXPECT().Delete(gomock.Any(), "test")
 		err := manager.RemoveInstance(t.Context(), "test")
 		assert.NilError(t, err)

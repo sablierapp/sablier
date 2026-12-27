@@ -151,6 +151,7 @@ func (p *Provider) InstanceInspect(ctx context.Context, name string) (sablier.In
 	labels := spec.Container.Config.Labels
 	sablier.PopulateEnabledAndGroup(&info, labels)
 
+	info.NotStarted = spec.Container.State.Status == container.StateCreated
 	info.Provider = sablier.ProviderDocker
 	info.Docker = &sablier.DockerContainerInfo{
 		ID:     spec.Container.ID,
