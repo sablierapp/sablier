@@ -87,6 +87,11 @@ type fakeAAProvider struct {
 	stopErr  error
 	// onStart, when set, runs at the end of InstanceStart (outside mu).
 	onStart func(name string)
+	// onStop, when set, runs at the start of InstanceStop (outside mu), before
+	// the stop is recorded: a test can hold a stop in flight.
+	onStop func(name string)
+	// ops records every start and stop, in the order they took effect.
+	ops []string
 	// list/listErr back InstanceList; inspect/inspectErr back InstanceInspect
 	// (keyed by instance name). Unset inspect entries fall back to a bare
 	// InstanceInfo{Name: name}.
@@ -101,6 +106,7 @@ type fakeAAProvider struct {
 func (f *fakeAAProvider) InstanceStart(_ context.Context, name string) error {
 	f.mu.Lock()
 	f.started = append(f.started, name)
+	f.ops = append(f.ops, "start "+name)
 	err, onStart := f.startErr, f.onStart
 	f.mu.Unlock()
 	if onStart != nil {
@@ -111,8 +117,15 @@ func (f *fakeAAProvider) InstanceStart(_ context.Context, name string) error {
 
 func (f *fakeAAProvider) InstanceStop(_ context.Context, name string) error {
 	f.mu.Lock()
+	onStop := f.onStop
+	f.mu.Unlock()
+	if onStop != nil {
+		onStop(name)
+	}
+	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.stopped = append(f.stopped, name)
+	f.ops = append(f.ops, "stop "+name)
 	return f.stopErr
 }
 
@@ -163,6 +176,12 @@ func (f *fakeAAProvider) snapshotStarted() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.started)
+}
+
+func (f *fakeAAProvider) snapshotOps() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.ops)
 }
 
 func setupAntiAffinity(t *testing.T) (*Sablier, *fakeAAStore, *fakeAAProvider) {
@@ -859,6 +878,43 @@ func TestFirstStart_StoppedDuringStart_StopsAgain(t *testing.T) {
 		synctest.Wait()
 
 		assert.DeepEqual(t, p.snapshotStopped(), []string{"hub"})
+	})
+}
+
+// A request that finds its session expired starts the instance again, while the
+// expiration's callback (run asynchronously by the store) marks that start as
+// stopped on purpose. The start is undone once it lands; the session the
+// request wrote must go with it, or later requests only inspect the stopped
+// instance and keep extending the session.
+func TestFirstStart_ExpiredWhileStarting_NextRequestStartsAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, st, p := setupAntiAffinity(t)
+		ctx := context.Background()
+		started := make(chan struct{})
+		release := make(chan struct{})
+		p.onStart = func(string) {
+			close(started)
+			<-release
+		}
+
+		_, err := s.instanceRequest(ctx, "hub", time.Minute, false)
+		assert.NilError(t, err)
+		<-started
+		assert.NilError(t, st.Delete(ctx, "hub")) // the store drops the key before the callback runs
+		s.OnInstanceExpired(ctx)("hub")
+		close(release)
+		synctest.Wait()
+
+		_, err = st.Get(ctx, "hub")
+		assert.ErrorIs(t, err, store.ErrKeyNotFound, "an undone start must not leave its session")
+
+		p.mu.Lock()
+		p.onStart = nil
+		p.mu.Unlock()
+		_, err = s.instanceRequest(ctx, "hub", time.Minute, false)
+		assert.NilError(t, err)
+		synctest.Wait()
+		assert.DeepEqual(t, p.snapshotStarted(), []string{"hub", "hub"})
 	})
 }
 
