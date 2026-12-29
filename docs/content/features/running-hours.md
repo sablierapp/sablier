@@ -36,9 +36,10 @@ flowchart LR
 
 ## Format
 
-- **`running-hours`** is a daily window in 24-hour `HH:MM-HH:MM`, for example `09:00-18:00`. When the start is later than the end, the window spans midnight, like `22:00-06:00`. An invalid value is ignored.
-- **`running-days`** lists weekdays by full name (`Monday`) or abbreviation (`Mon`), case-insensitive. Without it, the window applies every day; an invalid value is ignored. Your provider page shows the list syntax.
+- **`running-hours`** holds one or more daily windows in 24-hour `HH:MM-HH:MM`, for example `09:00-18:00`. When the start is later than the end, the window spans midnight, like `22:00-06:00`. Separate several windows with a comma, like `02:00-03:00,14:00-15:00`, to keep the instance warm in each of them. An invalid value is ignored as a whole.
+- **`running-days`** lists weekdays by full name (`Monday`) or abbreviation (`Mon`), case-insensitive. Without it, the windows apply every day; an invalid value is ignored. Your provider page shows the list syntax.
 - **An overnight window belongs to the day it starts:** with `Fri` and `22:00-06:00`, it runs from Friday 22:00 to Saturday 06:00.
+- **When windows overlap**, the session is extended to the end of the window that ends last.
 
 ## Time zone
 

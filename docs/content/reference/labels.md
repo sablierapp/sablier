@@ -97,7 +97,7 @@ aws ecs tag-resource --resource-arn <service-arn> \
 | [`sablier.group`](#label-sablier-group) | Assigns the instance to one or more named groups. |
 | [`sablier.ready-after`](#label-sablier-ready-after) | The minimum settling delay after the instance first reports ready before Sablier treats it as ready. |
 | [`sablier.ready-on-start`](#label-sablier-ready-on-start) | Treats the instance as ready as soon as the start is dispatched, skipping the health check. |
-| [`sablier.running-hours`](#label-sablier-running-hours) | A daily keep-warm window in local time. |
+| [`sablier.running-hours`](#label-sablier-running-hours) | One or more daily keep-warm windows in local time. |
 | [`sablier.running-days`](#label-sablier-running-days) | Restricts the `sablier.running-hours` window to specific weekdays. |
 | [`sablier.anti-affinity`](#label-sablier-anti-affinity) | Lists the group names this instance backs off from; it is forced idle while any listed group has an active session. |
 | [`sablier.idle.replicas`](#label-sablier-idle-replicas) | The replica count when idle. |
@@ -172,14 +172,14 @@ Example: `"true"`
 
 ### `sablier.running-hours` {#label-sablier-running-hours}
 
-A daily keep-warm window in local time. Overnight windows like `22:00-06:00` span midnight.
+One or more daily keep-warm windows in local time. Overnight windows like `22:00-06:00` span midnight, and comma-separated windows keep the instance warm during each of them.
 
-{{< badge "`HH:MM-HH:MM`" >}} {{< badge content="Since v1.13.0" link="https://github.com/sablierapp/sablier/releases/tag/v1.13.0" >}}
+{{< badge "comma-separated `HH:MM-HH:MM` windows" >}} {{< badge content="Since v1.13.0" link="https://github.com/sablierapp/sablier/releases/tag/v1.13.0" >}}
 
 Example: `"09:00-18:00"`
 
 {{< callout type="info" >}}
-Kubernetes must set the colon value as an **annotation**.
+Kubernetes must set the colon value as an **annotation**. ECS separates the windows with a space.
 {{< /callout >}}
 
 [Learn more](/features/running-hours/)

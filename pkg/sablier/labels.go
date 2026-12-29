@@ -55,13 +55,15 @@ const (
 	// since: v1.15.0
 	LabelReadyOnStart = "sablier.ready-on-start"
 
-	// LabelRunningHours is a daily keep-warm window in local time. Overnight
-	// windows like `22:00-06:00` span midnight.
+	// LabelRunningHours is one or more daily keep-warm windows in local time.
+	// Overnight windows like `22:00-06:00` span midnight, and comma-separated
+	// windows keep the instance warm during each of them.
 	//
-	// type: `HH:MM-HH:MM`
+	// type: comma-separated `HH:MM-HH:MM` windows
 	// example: "09:00-18:00"
 	// feature: /features/running-hours/
 	// providers: Kubernetes must set the colon value as an **annotation**.
+	// ECS separates the windows with a space.
 	// since: v1.13.0
 	LabelRunningHours = "sablier.running-hours"
 
