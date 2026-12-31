@@ -982,7 +982,7 @@ func TestRequestReadySession_TimeoutReportsAntiAffinityHold(t *testing.T) {
 		s.SyncInstanceAntiAffinity("nextcloud", []string{"streaming"})
 		st.session("plex") // antagonist active -> nextcloud is held
 
-		_, err := s.requestReadySession(context.Background(), []string{"nextcloud"}, time.Minute, 60*time.Millisecond, false)
+		_, err := s.requestReadySession(context.Background(), []string{"nextcloud"}, time.Minute, 60*time.Millisecond, false, nil)
 
 		var te ErrTimeout
 		assert.Assert(t, errors.As(err, &te), "expected ErrTimeout, got %v", err)

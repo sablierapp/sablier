@@ -72,6 +72,18 @@ type ReadinessInspector interface {
 	InstanceInspectReadiness(ctx context.Context, name string) (InstanceInfo, error)
 }
 
+// GoneChecker is implemented by providers that can tell an instance that no
+// longer exists, or is being removed, from one that failed for another reason.
+// When a group member fails, Sablier asks it, and drops a member that is gone
+// from its groups, as the instance's removed event would, instead of failing
+// the group's requests. Like InstanceNameResolver, it is found by type
+// assertion on the Provider.
+type GoneChecker interface {
+	// InstanceGone reports whether name no longer exists or is being removed.
+	// An error means it could not tell.
+	InstanceGone(ctx context.Context, name string) (bool, error)
+}
+
 // ActivityTarget is what an ActivitySource needs to watch a running instance's
 // traffic on the local host.
 type ActivityTarget struct {

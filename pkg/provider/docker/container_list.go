@@ -59,6 +59,9 @@ func (p *Provider) InstanceGroups(ctx context.Context) (map[string][]string, err
 
 	groups := make(map[string][]string)
 	for _, c := range containers.Items {
+		if c.State == container.StateRemoving {
+			continue // on its way out; see InstanceGone
+		}
 		name := strings.TrimPrefix(c.Names[0], "/")
 		for _, groupName := range sablier.ParseGroups(c.Labels[sablier.LabelGroup]) {
 			groups[groupName] = append(groups[groupName], name)
