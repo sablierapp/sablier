@@ -153,8 +153,7 @@ func (s *Sablier) retryFailedStart(ctx context.Context, name string, session Ins
 		}
 		info = inspected
 	}
-	info.Status = InstanceStatusStarting
-	info.ReadyAt = nil
+	info = startingFrom(info)
 
 	s.pendingMu.Lock()
 	if !s.retryDueLocked(name) {
@@ -170,6 +169,18 @@ func (s *Sablier) retryFailedStart(ctx context.Context, name string, session Ins
 		slog.String("instance", name), slog.Int("failures", failures))
 	s.dispatchStart(ctx, name, ps)
 	return info, true
+}
+
+// startingFrom returns info, taken before a start, as the state of the
+// starting instance. The message and ready time described the instance before
+// the start (e.g. `container exited with code "143"` for a container stopped
+// with SIGTERM) and are dropped: kept on the session, the message would show as
+// the instance's error until the start completes.
+func startingFrom(info InstanceInfo) InstanceInfo {
+	info.Status = InstanceStatusStarting
+	info.Message = ""
+	info.ReadyAt = nil
+	return info
 }
 
 // consumePendingError checks whether a pending start exists for the given
@@ -282,7 +293,7 @@ func (s *Sablier) requestStart(ctx context.Context, name string, rejectUnlabeled
 	if rejectUnlabeled && !info.IsEnabled() {
 		return InstanceInfo{}, ErrInstanceNotManaged{Name: name}
 	}
-	info.Status = InstanceStatusStarting
+	info = startingFrom(info)
 
 	// Second critical section: register the pending entry. Re-check in case
 	// another goroutine raced past the first unlock and registered first.
