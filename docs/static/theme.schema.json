@@ -288,6 +288,13 @@
       "examples": [
         "1.8.0"
       ]
+    },
+    "EventsURL": {
+      "type": "string",
+      "description": "Relative URL of the reverse proxy plugin's events stream of the session (e.g. '.sablier/events'). Empty when the plugin does not serve one. The sablier-events template uses it to reload the page as soon as the session is ready.",
+      "examples": [
+        ".sablier/events"
+      ]
     }
   },
   "additionalProperties": false,
@@ -297,6 +304,7 @@
     "InstanceStates",
     "SessionDuration",
     "RefreshFrequency",
-    "Version"
+    "Version",
+    "EventsURL"
   ]
 }

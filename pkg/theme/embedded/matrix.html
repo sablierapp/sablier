@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow"/>
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta http-equiv="refresh" content="{{ .RefreshFrequency }}" />
+    {{ if not .EventsURL }}<meta http-equiv="refresh" content="{{ .RefreshFrequency }}" />{{ end }}
     <title>Sablier</title>
     <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
     <link rel="dns-prefetch" href="https://fonts.bunny.net">
@@ -255,5 +255,6 @@
 
     (new Matrix(document.getElementById('matrix'))).run(document.getElementById('matrix-words'));
 </script>
+{{ template "sablier-events" . }}
 </body>
 </html>
