@@ -192,8 +192,8 @@ func (s *Sablier) suppressForAntiAffinity(ctx context.Context, instance string) 
 		return
 	}
 
-	s.l.InfoContext(ctx, "anti-affinity: forcing instance idle", slog.String("instance", instance))
-	if err := s.provider.InstanceStop(ctx, instance); err != nil {
+	s.l.DebugContext(ctx, "anti-affinity: forcing instance idle", slog.String("instance", instance))
+	if err := stopInstance(ctx, s.provider, s.l, instance, stopSourceAntiAffinity); err != nil {
 		s.l.ErrorContext(ctx, "anti-affinity: cannot force instance idle",
 			slog.String("instance", instance), slog.Any("error", err))
 		return
